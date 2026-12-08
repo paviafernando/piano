@@ -1,3 +1,7 @@
+@font-face { font-family: "Fredoka"; font-weight: 500; font-display: swap; src: url(fonts/fredoka-500.woff2) format("woff2"); }
+@font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url(fonts/fredoka-600.woff2) format("woff2"); }
+@font-face { font-family: "Fredoka"; font-weight: 700; font-display: swap; src: url(fonts/fredoka-700.woff2) format("woff2"); }
+@font-face { font-family: "Luckiest Guy"; font-display: swap; src: url(fonts/luckiest-guy.woff2) format("woff2"); }
 :root {
   --bg: #141414;
   --bar: #1d1d1d;
@@ -14,7 +18,7 @@
   --card: #2a2a2a;
   --mini-h: 46px;
   --bar-h: 46px;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Fredoka", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --black-a: #222; --black-b: #3a3a3a;
   --overlay: rgba(10,10,10,.92);
 }
@@ -32,7 +36,7 @@ body.princess {
   --panel: linear-gradient(160deg, #fff0f8, #f1e4ff);
   --panel-text: #7a1450;
   --card: #fff;
-  --font: "Fredoka", "Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  --font: "Fredoka", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
   --black-a: #7b2cbf; --black-b: #9d4edd;
   --overlay: rgba(255, 214, 236, .94);
 }
@@ -46,7 +50,7 @@ html, body {
   touch-action: none;
 }
 #app {
-  position: fixed; inset: 0;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
   display: flex; flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
@@ -145,14 +149,14 @@ body.princess .white.c-key { color: #a0306e; }
   pointer-events: none;
 }
 body.princess #miniWin { background: rgba(255,79,163,.18); box-shadow: 0 0 0 9999px rgba(90,24,154,.28); }
-#miniClip { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; pointer-events: none; }
+#miniClip { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: 3px; pointer-events: none; }
 
 /* Capa de efectos */
-#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+#fx { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
 
 /* ---------- Overlays ---------- */
 .overlay {
-  position: fixed; inset: 0; z-index: 50; display: none;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: none;
   align-items: center; justify-content: center; text-align: center;
   background: var(--overlay); padding: 16px; color: var(--panel-text);
 }
@@ -300,3 +304,153 @@ body.princess .song { border-radius: 18px; box-shadow: 0 3px 0 #ffc2e2; }
 .duo .qr { width: 130px; height: 130px; }
 @media (max-height: 460px) { .duo .qr { width: 110px; height: 110px; } .tv h2 { font-size: 22px; } }
 body.padmode #kb .target .lbl { font-size: 16px; padding: 3px 10px; }
+
+/* ================== Menú de juego (estilo arcade) ================== */
+.overlay.menu { padding: 0; display: none; background: #2b0a4a; color: #fff; text-align: left; }
+.overlay.menu.show { display: block; }
+.menu-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+.menu-wrap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
+  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+.menu-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.logo-ico { width: 56px; height: 56px; animation: bob 2.4s ease-in-out infinite; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+@keyframes bob { 50% { transform: translateY(-6px) rotate(-4deg); } }
+.logo { margin: 0; font: 400 40px "Luckiest Guy", var(--font); letter-spacing: 1px; line-height: 1; white-space: nowrap;
+  text-shadow: 0 3px 0 #b8336a, 0 6px 0 #6a1b4d, 0 10px 18px rgba(0,0,0,.45); color: #fff; transform: rotate(-2deg); }
+.logo .l2 { color: #ffd166; }
+body:not(.princess) .logo { text-shadow: 0 3px 0 #a86b00, 0 6px 0 #4a2f00, 0 10px 18px rgba(0,0,0,.5); }
+body:not(.princess) .logo .l2 { color: #e8b14a; }
+body .menu .rank { background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.35); color: #fff; font-size: 15px; padding: 6px 12px; border-radius: 99px; }
+.mbtn { border: 0; cursor: pointer; font: 700 18px var(--font); color: #fff; background: rgba(255,255,255,.18);
+  border: 2px solid rgba(255,255,255,.4); border-radius: 14px; height: 44px; min-width: 44px; position: relative; }
+.mbtn.round { border-radius: 99px; }
+.mbtn:active, .chip:active { transform: scale(.94); }
+.menu-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; margin-top: 8px; }
+.menu-side { flex: 0 0 34%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; touch-action: pan-y; padding: 4px; }
+.menu-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.menu h3 { margin: 0 0 6px; font: 400 18px "Luckiest Guy", var(--font); letter-spacing: 1px; color: #ffe8f4; text-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.who { background: rgba(255,255,255,.12); border-radius: 20px; padding: 10px; border: 2px solid rgba(255,255,255,.22); }
+.players { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; touch-action: pan-x; }
+.pbubble { position: relative; flex: 0 0 auto; width: 74px; border: 0; background: rgba(255,255,255,.14); border-radius: 18px; padding: 6px 2px;
+  color: #fff; font: 600 13px var(--font); cursor: pointer; text-align: center; border: 3px solid transparent; transition: transform .15s; }
+.pbubble img { width: 44px; height: 44px; display: block; margin: 0 auto 2px; filter: grayscale(.7) opacity(.75); transition: all .2s; }
+.pbubble small { display: block; font-size: 11px; opacity: .85; }
+.pbubble.on { background: linear-gradient(160deg, #ff6fb5, #c77dff); border-color: #fff; box-shadow: 0 6px 16px rgba(255,79,163,.5); transform: translateY(-2px); }
+body:not(.princess) .pbubble.on { background: linear-gradient(160deg, #ffb84d, #e8743b); box-shadow: 0 6px 16px rgba(232,177,74,.45); }
+.pbubble.on img { filter: none; }
+.pbubble.turn::before { content: "▶"; position: absolute; top: -8px; left: 50%; margin-left: -9px; font-size: 14px; color: #ffd166; text-shadow: 0 1px 2px #000; }
+.pbubble.add img, .pbubble.edit img { filter: none; }
+.pbubble.pulse { animation: pulseB 1.2s ease-in-out infinite; border-color: #ffd166; }
+@keyframes pulseB { 50% { transform: scale(1.08); box-shadow: 0 0 22px #ffd166; } }
+.turn { font-weight: 700; font-size: 14px; min-height: 18px; color: #ffe8f4; }
+.modes { display: flex; flex-direction: column; gap: 8px; }
+.modes button { display: flex; align-items: center; gap: 10px; border: 0; cursor: pointer; text-align: left; position: relative;
+  background: rgba(255,255,255,.14); color: #fff; border-radius: 18px; padding: 6px 12px; font: 600 14px var(--font); border: 3px solid transparent; transition: all .15s; }
+.modes button img { width: 42px; height: 42px; flex: 0 0 auto; }
+.modes button b { display: block; font: 400 20px "Luckiest Guy", var(--font); letter-spacing: .5px; }
+.modes button small { opacity: .85; }
+.modes button.on { background: linear-gradient(120deg, #ff4fa3, #9d4edd); border-color: #fff; box-shadow: 0 8px 20px rgba(157,78,221,.55); transform: scale(1.02); }
+body:not(.princess) .modes button.on { background: linear-gradient(120deg, #f4a91e, #d9480f); box-shadow: 0 8px 20px rgba(217,72,15,.45); }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+.menu .tempo { min-width: 0; background: rgba(255,255,255,.12); border-radius: 16px; padding: 4px 10px; color: #fff; }
+.menu .tempo img { width: 30px; height: 30px; }
+.menu .tempo input { accent-color: #ffd166; }
+.optrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chip { border: 0; cursor: pointer; font: 700 14px var(--font); color: #fff; background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.35);
+  border-radius: 99px; padding: 8px 14px; position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.chip.on { background: #ffd166; color: #5a2a00; border-color: #fff; }
+.menu .seg { border-color: rgba(255,255,255,.35); }
+.menu .seg button { background: rgba(255,255,255,.12); color: #fff; position: relative; }
+.menu .seg button.on { background: #ffd166; color: #5a2a00; }
+.cats, .menu .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.cats button, .menu .tabs button { border: 0; cursor: pointer; position: relative; display: inline-flex; align-items: center; gap: 6px;
+  font: 400 17px "Luckiest Guy", var(--font); letter-spacing: .5px; color: #fff; background: rgba(255,255,255,.14);
+  border: 3px solid transparent; border-radius: 16px; padding: 4px 12px 4px 6px; transition: all .15s; }
+.cats button img, .menu .tabs button img { width: 32px; height: 32px; }
+.cats button.on { background: linear-gradient(120deg, #7bdff2, #b4a6ff); color: #2b0a4a; border-color: #fff; }
+.menu .tabs button { font-size: 15px; padding: 2px 10px 2px 4px; }
+.menu .tabs button img { width: 26px; height: 26px; }
+.menu .tabs button.on { background: #fff; color: #9d174d; border-color: #ffd166; }
+.menu .songs { flex: 1 1 auto; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-content: start; padding: 4px 4px 12px; }
+.menu .song { flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border: 0; border-radius: 22px;
+  background: #fff; color: #4a1035; box-shadow: 0 8px 0 rgba(0,0,0,.18), 0 12px 24px rgba(0,0,0,.25); transition: transform .15s; animation: cardIn .45s both; }
+.menu .song:hover { transform: translateY(-3px) rotate(-.5deg); }
+@keyframes cardIn { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+.cover { position: relative; flex: 0 0 auto; height: 96px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.cover::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-20deg); animation: shine 4s ease-in-out infinite; }
+@keyframes shine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+.cover img { width: 78px; height: 78px; filter: drop-shadow(0 8px 10px rgba(0,0,0,.3)); transition: transform .2s; }
+.menu .song:hover .cover img { transform: scale(1.1) rotate(-6deg); }
+.sinfo { padding: 8px 10px 10px; }
+.menu .song .nm { font-size: 15px; line-height: 1.15; min-height: 34px; }
+.menu .song .st img { width: 20px; height: 20px; }
+.menu .song .st img.off { opacity: .2; filter: grayscale(1); }
+.menu .song .bs { font-size: 12px; }
+.menu .song .pv { top: 8px; right: 8px; width: 34px; height: 34px; background: rgba(255,255,255,.85); font-size: 15px; z-index: 2; }
+.menu .song .del { position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; border-radius: 99px; border: 0; background: rgba(255,255,255,.85); cursor: pointer; z-index: 2; }
+.badge2 { position: absolute; bottom: 6px; right: 8px; background: rgba(0,0,0,.35); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; z-index: 2; }
+.menu .song.wide { grid-column: 1 / -1; }
+.menu .song.wide .cover { height: 130px; }
+.menu .song.add .cover img { animation: bob 2s ease-in-out infinite; }
+.empty { opacity: .85; font-size: 15px; padding: 8px; }
+.menu .song .ds { font-size: 13px; }
+/* jugador */
+.pcard input { width: 100%; max-width: 320px; height: 48px; font: 700 22px var(--font); text-align: center; border-radius: 14px; border: 3px solid var(--btn-border);
+  background: #fff; color: #4a1035; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+.animals { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0; }
+.animals button { width: 62px; height: 62px; border-radius: 16px; border: 3px solid transparent; background: rgba(255,255,255,.7); cursor: pointer; position: relative; }
+.animals button img { width: 44px; height: 44px; }
+.animals button.on { border-color: var(--accent); background: #fff; transform: scale(1.08); }
+.prow { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+/* resultados */
+.res-trophy { width: 84px; height: 84px; animation: bob 2s ease-in-out infinite; filter: drop-shadow(0 8px 14px rgba(0,0,0,.3)); }
+.bigstars img { width: 64px; height: 64px; display: inline-block; opacity: .2; filter: grayscale(1); transform: scale(.7) rotate(-20deg); transition: all .45s cubic-bezier(.2,1.8,.4,1); margin: 0 4px; }
+.bigstars img.lit { opacity: 1; filter: drop-shadow(0 0 14px #ffd166); transform: scale(1.15) rotate(0); }
+.result h2 { font: 400 36px "Luckiest Guy", var(--font); letter-spacing: 1px; }
+/* números del control remoto */
+body.tvkeys [data-k] { position: relative; }
+body.tvkeys [data-k]::after { content: attr(data-k); position: absolute; top: -8px; left: -8px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 99px;
+  background: #ffd60a; color: #222; font: 800 15px/24px var(--font); text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); z-index: 5; pointer-events: none; }
+body.tvkeys [data-main]::before { content: "0"; position: absolute; top: -8px; right: -8px; min-width: 24px; height: 24px; border-radius: 99px;
+  background: #4cc9f0; color: #002; font: 800 15px/24px var(--font); text-align: center; z-index: 5; pointer-events: none; }
+body.tvkeys [data-main] { position: relative; }
+/* pantallas chicas */
+@media (max-height: 460px) {
+  .logo { font-size: 28px; } .logo-ico { width: 40px; height: 40px; }
+  .mbtn { height: 38px; min-width: 38px; font-size: 16px; }
+  .menu .rank { font-size: 12px; padding: 4px 8px; }
+  .menu-side { gap: 6px; }
+  .who { padding: 6px; } .pbubble { width: 62px; } .pbubble img { width: 34px; height: 34px; }
+  .modes { gap: 5px; } .modes button { padding: 3px 10px; } .modes button img { width: 32px; height: 32px; } .modes button b { font-size: 16px; } .modes button small { font-size: 11px; }
+  .menu h3 { font-size: 15px; margin-bottom: 3px; }
+  .cats button { font-size: 14px; } .cats button img { width: 26px; height: 26px; }
+  .menu .songs { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; }
+  .cover { height: 70px; } .cover img { width: 56px; height: 56px; }
+  .menu .song .nm { font-size: 13px; min-height: 30px; }
+  .sinfo { padding: 5px 8px 7px; }
+  .chip { padding: 5px 10px; font-size: 13px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .menu-body { flex-direction: column; overflow-y: auto; touch-action: pan-y; }
+  .menu-side { flex: 0 0 auto; max-width: none; overflow: visible; }
+  .modes { flex-direction: row; } .modes button { flex: 1; flex-direction: column; text-align: center; gap: 2px; padding: 6px 4px; }
+  .modes button small { display: none; }
+  .menu .songs { overflow: visible; grid-template-columns: repeat(2, 1fr); }
+  .logo { font-size: 28px; } .menu .rank { display: none; }
+}
+@media (min-width: 1500px) {
+  .logo { font-size: 56px; } .logo-ico { width: 76px; height: 76px; }
+  .menu .songs { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .cover { height: 130px; } .cover img { width: 104px; height: 104px; }
+  .menu .song .nm { font-size: 19px; }
+  .modes button b { font-size: 26px; } .modes button img { width: 56px; height: 56px; }
+  .cats button, .menu .tabs button { font-size: 22px; } .cats button img { width: 42px; height: 42px; }
+}
+
+@media (max-height: 460px) {
+  .result { max-height: 100%; overflow-y: auto; touch-action: pan-y; }
+  .res-trophy { width: 46px; height: 46px; }
+  .bigstars { min-height: 44px; } .bigstars img { width: 40px; height: 40px; }
+  .result h2 { font-size: 24px; }
+  .stats { gap: 5px; margin: 4px 0 6px; } .stats div { padding: 2px 7px; font-size: 11px; } .stats b { font-size: 14px; }
+  .record { margin: 0; padding: 2px 10px; }
+}

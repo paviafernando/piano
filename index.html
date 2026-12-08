@@ -11,9 +11,6 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <title>Piano</title>
 </head>
@@ -48,6 +45,7 @@
     <div class="hud-prog"><div id="hudProg"></div></div>
     <div class="hud-combo" id="hudCombo"></div>
     <div class="hud-score" id="hudScore">0</div>
+    <button class="btn" id="hudFull" title="Pantalla completa">⛶</button>
   </div>
 
   <div id="stage"><div id="kb"><div id="keys"></div></div></div>
@@ -70,7 +68,7 @@
     <p>Deslizá el recuadro de abajo para moverte por el teclado.<br>Tocá <b>🎮 Jugar</b> para aprender canciones.</p>
     <p id="startHint" class="hint"></p>
     <button class="btn on" id="btnStartFull">Pantalla completa</button>
-    <button class="btn" id="btnStart">Tocar así</button>
+    <button class="btn" id="btnStart" data-main>Tocar así</button>
     <div><button class="btn" id="btnTvMode" title="Usar este dispositivo como pantalla">📺 Usar como tele</button></div>
   </div>
 </div>
@@ -85,35 +83,75 @@
   </div>
 </div>
 
-<!-- Elegir canción -->
-<div class="overlay" id="pickerOverlay">
-  <div class="panel">
-    <div class="panel-head">
-      <h2 id="pickTitle">¿Qué tocamos hoy?</h2>
-      <button class="btn" id="btnDuo">📱📱 Dos manos</button>
+<!-- Menú de juego -->
+<div class="overlay menu" id="pickerOverlay">
+  <canvas class="menu-bg" id="menuBg"></canvas>
+  <div class="menu-wrap">
+    <header class="menu-head">
+      <img class="logo-ico" src="img/piano.webp" alt="">
+      <h1 class="logo" id="pickTitle"><span class="l1">Piano</span> <span class="l2">Mágico</span></h1>
       <div class="rank" id="rank"></div>
-      <button class="btn" id="pickClose" title="Cerrar">✕</button>
-    </div>
-    <div class="row">
-      <div class="seg" id="modeSeg">
-        <button data-mode="learn">🎓 Aprender<small>Las notas te esperan</small></button>
-        <button data-mode="rhythm">🎯 Desafío<small>Tocá justo a tiempo</small></button>
-        <button data-mode="guess">🔮 Adivinar<small>Leé la nota</small></button>
-      </div>
-      <label class="tempo" id="tempoBox">🐢 <input type="range" id="tempo" min="0.4" max="1.5" step="0.05" value="1"> 🐇 <b id="tempoLbl">100%</b></label>
-    </div>
-    <div class="tabs" id="levelTabs">
-      <button class="btn" data-level="1">🌱 Fácil</button>
-      <button class="btn" data-level="2">🌸 Medio</button>
-      <button class="btn" data-level="3">🔥 Difícil</button>
-      <button class="btn" id="btnBg" title="Metrónomo o base de fondo">🥁 Fondo: nada</button>
       <div class="spacer"></div>
-      <div class="seg small" id="viewSeg" title="Cómo ver las notas">
-        <button data-view="blocks">🟪 Bloques</button>
-        <button data-view="staff">🎼 Pentagrama</button>
-      </div>
+      <button class="mbtn round" id="btnMusic" title="Música del menú">🔊</button>
+      <button class="mbtn round" id="menuFull" title="Pantalla completa">⛶</button>
+      <button class="mbtn round" id="pickClose" title="Volver al piano">✕</button>
+    </header>
+    <div class="menu-body">
+      <aside class="menu-side">
+        <section class="who">
+          <h3>¿Quién juega?</h3>
+          <div class="players" id="playersRow"></div>
+          <div class="turn" id="turnInfo"></div>
+        </section>
+        <section>
+          <div class="modes" id="modeSeg">
+            <button data-mode="learn"><img src="img/learn.webp" alt=""><span><b>Aprender</b><small>Las notas te esperan</small></span></button>
+            <button data-mode="rhythm"><img src="img/target.webp" alt=""><span><b>Desafío</b><small>Tocá a tiempo</small></span></button>
+            <button data-mode="guess"><img src="img/crystal.webp" alt=""><span><b>Adivinar</b><small>Leé la nota</small></span></button>
+          </div>
+        </section>
+        <section class="opts">
+          <label class="tempo" id="tempoBox"><img src="img/turtle.webp" alt=""><input type="range" id="tempo" min="0.4" max="1.5" step="0.05" value="1"><img src="img/rabbit.webp" alt=""><b id="tempoLbl">100%</b></label>
+          <div class="optrow">
+            <button class="chip" id="btnBg" title="Metrónomo o base de fondo">🥁 Fondo</button>
+            <div class="seg small" id="viewSeg" title="Cómo ver las notas">
+              <button data-view="blocks">🟪 Bloques</button>
+              <button data-view="staff">🎼 Pentagrama</button>
+            </div>
+          </div>
+          <div class="optrow"><button class="chip" id="btnDuo">📱📱 Dos manos</button></div>
+        </section>
+      </aside>
+      <main class="menu-main">
+        <div class="cats" id="catTabs">
+          <button data-cat="kids"><img src="img/teddy.webp" alt="">Infantiles</button>
+          <button data-cat="clasicos"><img src="img/film.webp" alt="">Clásicos de película</button>
+          <button data-cat="mias"><img src="img/folder.webp" alt="">Mis canciones</button>
+        </div>
+        <div class="tabs" id="levelTabs">
+          <button data-level="1"><img src="img/seedling.webp" alt="">Fácil</button>
+          <button data-level="2"><img src="img/blossom.webp" alt="">Medio</button>
+          <button data-level="3"><img src="img/fire.webp" alt="">Difícil</button>
+        </div>
+        <div class="songs" id="songList"></div>
+      </main>
     </div>
-    <div class="songs" id="songList"></div>
+  </div>
+  <input type="file" id="midiFile" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+</div>
+
+<!-- Jugador -->
+<div class="overlay" id="playerOverlay">
+  <div class="card pcard">
+    <h2 id="pTitle">Nuevo jugador</h2>
+    <input id="pName" maxlength="14" placeholder="Nombre" autocomplete="off">
+    <div class="animals" id="pAnimals"></div>
+    <div class="prow">
+      <button class="btn on" id="pSave" data-main>✅ Listo</button>
+      <button class="btn" id="pReset">🔄 Reiniciar puntajes</button>
+      <button class="btn" id="pDelete">🗑️ Borrar</button>
+      <button class="btn" id="pCancel">Cancelar</button>
+    </div>
   </div>
 </div>
 
@@ -122,7 +160,7 @@
   <div class="card">
     
     <h2>Pausa</h2>
-    <button class="btn on" id="btnResume">▶ Seguir</button>
+    <button class="btn on" id="btnResume" data-main>▶ Seguir</button>
     <button class="btn" id="btnRestart">🔁 Empezar de nuevo</button>
     <button class="btn" id="btnPauseSongs">🎵 Otra canción</button>
     <button class="btn" id="btnQuit">🏠 Salir</button>
@@ -134,12 +172,13 @@
   <div class="card result">
     <h2 id="resTitle">¡Muy bien!</h2>
     <div id="resSong" style="opacity:.8"></div>
-    <div class="bigstars" id="resStars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
+    <img class="res-trophy" id="resTrophy" src="img/trophy.webp" alt="">
+    <div class="bigstars" id="resStars"><img src="img/star.webp" alt=""><img src="img/star.webp" alt=""><img src="img/star.webp" alt=""></div>
     <div class="score-big" id="resScore">0</div>
     <div id="resRecord" class="record" hidden>🏆 ¡Nuevo récord!</div>
     <div id="resDuo" class="resduo" hidden></div>
     <div class="stats" id="resStats"></div>
-    <button class="btn on" id="btnAgain">🔁 Otra vez</button>
+    <button class="btn on" id="btnAgain" data-main>🔁 Otra vez</button>
     <button class="btn" id="btnResSongs">🎵 Otra canción</button>
     <button class="btn" id="btnResQuit">🏠 Salir</button>
   </div>

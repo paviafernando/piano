@@ -471,7 +471,8 @@
       particles.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.08,
         life: 0, max: 40 + Math.random() * 25, size: 5 + Math.random() * 6 * Math.max(.6, power),
-        color: Math.random() < 0.3 ? '#fff' : color, shape: state.theme === 'princess' || Math.random() < .5 ? 'star' : 'dot',
+        color: Math.random() < 0.3 ? '#fff' : color, shape: Math.random() < 0.3 ? 'img' : state.theme === 'princess' || Math.random() < .5 ? 'star' : 'dot',
+        img: PART_IMGS[Math.floor(Math.random() * 3)],
         rot: Math.random() * 6, vr: (Math.random() - .5) * 0.3,
       });
     }
@@ -511,6 +512,9 @@
     c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   }
 
+  const PART_IMGS = ['star', 'sparkles', 'glowstar'].map(n => { const i = new Image(); i.src = 'img/' + n + '.webp'; return i; });
+  let flashA = 0;
+  function flash(a = 0.32) { flashA = a; ensureLoop(); }
   function ensureLoop() { if (!rafOn) { rafOn = true; requestAnimationFrame(loop); } }
 
   function loop() {
@@ -525,7 +529,8 @@
       const a = 1 - p.life / p.max;
       fctx.globalAlpha = Math.max(0, Math.min(1, a * 1.4));
       fctx.fillStyle = p.color;
-      if (p.shape === 'star') drawStar(fctx, p.x, p.y, p.size, p.rot);
+      if (p.shape === 'img' && p.img.complete && p.img.naturalWidth) { fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.rot); const z = p.size * 2.4; fctx.drawImage(p.img, -z / 2, -z / 2, z, z); fctx.restore(); }
+      else if (p.shape === 'star' || p.shape === 'img') drawStar(fctx, p.x, p.y, p.size, p.rot);
       else if (p.shape === 'rect') { fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.rot); fctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); fctx.restore(); }
       else { fctx.beginPath(); fctx.arc(p.x, p.y, p.size / 2, 0, 7); fctx.fill(); }
     }
@@ -547,7 +552,11 @@
     }
     fctx.globalAlpha = 1;
 
-    if ((game.active && !game.ended) || (ctrl.active && ctrl.holds.size) || particles.length || texts.length) requestAnimationFrame(loop);
+    if (flashA > 0.01) {
+      fctx.fillStyle = state.theme === 'princess' ? `rgba(255,220,240,${flashA})` : `rgba(255,236,190,${flashA})`;
+      fctx.fillRect(0, 0, fxW, fxH); flashA *= 0.86;
+    }
+    if ((game.active && !game.ended) || (ctrl.active && ctrl.holds.size) || particles.length || texts.length || flashA > 0.01) requestAnimationFrame(loop);
     else { rafOn = false; fctx.clearRect(0, 0, fxW, fxH); }
   }
 
@@ -564,11 +573,13 @@
     }
     return { notes, rests, length: t };
   }
-  const SONGS = (window.SONGS || []).map(s => {
+  function prepSong(s) {
     const mel = parseVoice(s.notes, 0);
     const bass = s.bass ? parseVoice(s.bass, 1) : { notes: [] };
     return { ...s, parsed: mel.notes, rests: mel.rests, bassParsed: bass.notes, length: mel.length };
-  });
+  }
+  const SONGS = (window.SONGS || []).map(prepSong);
+  for (const s of store.get('mySongs', [])) { try { SONGS.push(prepSong(s)); } catch {} }
 
   // ---- Figuras musicales ----
   const FIG = [
@@ -804,7 +815,8 @@
     floatText(JUDGE_TXT[kind][theme], k.x, hitY - 40, kind === 'perfect' ? '#ffe066' : kind === 'great' ? '#9cf6ff' : '#ffffff', 22);
     if (game.combo > 0 && game.combo % 10 === 0) {
       floatText(`¡Combo ×${game.combo}! ${state.theme === 'princess' ? '🦄' : '🔥'}`, fxW / 2, k.top / 2 + 30, '#ff9ad5', 34, 70);
-      chime([hz(84), hz(88), hz(91), hz(96)], 0.06, 0.08);
+      play('combo', 0.45); if (game.combo % 20 === 0) play('sparklebig', 0.4);
+      flash();
     }
     updateHud(true);
   }
@@ -813,6 +825,7 @@
     game.combo = 0;
     const k = keyScreen(n.midi);
     floatText(wrong ? '¡Ups! Probá otra 💫' : 'Ups', k.x, k.top - 30, '#ffb3c6', wrong ? 20 : 18);
+    if (wrong && !game.tv) play('fail', 0.3);
     updateHud();
   }
 
@@ -1380,6 +1393,12 @@
       }
     }
 
+    if (game.combo >= 20 && game.view !== 'staff') {
+      const fl = c.createLinearGradient(0, bottom - h * 0.35, 0, bottom);
+      const a = 0.25 + 0.12 * Math.sin(now() / 90);
+      fl.addColorStop(0, 'rgba(255,120,0,0)'); fl.addColorStop(1, princess ? `rgba(255,79,163,${a})` : `rgba(255,120,0,${a})`);
+      c.fillStyle = fl; c.fillRect(left, bottom - h * 0.35, width, h * 0.35);
+    }
     if (game.mode === 'learn') {
       const seen = new Set();
       for (const n of [...game.holding].sort((a, b) => b.midi - a.midi)) {
@@ -1443,23 +1462,547 @@
     endGameUI();
   }
 
-  // ---- Récords y estrellas ----
-  const bestKey = (mode, id) => `best.${mode}.${id}`;
-  const getBest = (mode, id) => store.get(bestKey(mode, id), null);
-  function totalStars() {
+  // ---- Jugadores (¿Quién juega?) ----
+  const ANIMALS = ['unicorn', 'horse', 'fox', 'cat', 'dog', 'panda', 'rabbit', 'lion', 'penguin', 'frog', 'koala', 'chick', 'butterfly', 'swan'];
+  const players = {
+    list: store.get('players', []),
+    active: store.get('activePlayers', []),
+    turn: store.get('turn', 0),
+    save() { store.set('players', this.list); store.set('activePlayers', this.active); store.set('turn', this.turn); },
+    get(id) { return this.list.find(p => p.id === id); },
+    current() {
+      const act = this.active.filter(id => this.get(id));
+      if (!act.length) return null;
+      return this.get(act[this.turn % act.length]);
+    },
+  };
+  const pid = () => players.current()?.id || 'dispositivo';
+
+  // ---- Récords y estrellas (por jugador) ----
+  const bestKey = (mode, id, who = pid()) => `best.${mode}.${id}.${who}`;
+  const getBest = (mode, id, who) => store.get(bestKey(mode, id, who), null);
+  function totalStars(who) {
     let s = 0;
-    for (const song of SONGS) for (const mode of ['learn', 'rhythm']) s += (getBest(mode, song.id)?.stars || 0);
-    for (const g of GUESS_LEVELS) s += (getBest('guess', g.id)?.stars || 0);
+    for (const song of SONGS) for (const mode of ['learn', 'rhythm']) s += (getBest(mode, song.id, who)?.stars || 0);
+    for (const g of GUESS_LEVELS) s += (getBest('guess', g.id, who)?.stars || 0);
     return s;
   }
   function rankFor(stars) {
     const p = state.theme === 'princess';
-    if (stars >= 45) return p ? '👑 Princesa del piano' : '👑 Leyenda del piano';
-    if (stars >= 30) return '💎 Diamante';
-    if (stars >= 16) return '🌟 Estrella';
-    if (stars >= 6) return p ? '🦄 Pianista mágica' : '🎵 Pianista';
+    if (stars >= 60) return p ? '👑 Princesa del piano' : '👑 Leyenda del piano';
+    if (stars >= 40) return '💎 Diamante';
+    if (stars >= 22) return '🌟 Estrella';
+    if (stars >= 8) return p ? '🦄 Pianista mágica' : '🎵 Pianista';
     return '🐣 Aprendiz';
   }
+  // Los récords guardados antes de los jugadores pasan al primer jugador creado
+  function migrateLegacy(toId) {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const m = k && k.match(/^piano\.best\.(\w+)\.(\w+)$/);
+        if (m) { const v = localStorage.getItem(k); if (!localStorage.getItem(k + '.' + toId)) localStorage.setItem(k + '.' + toId, v); }
+      }
+    } catch {}
+  }
+
+  // ---- Sonidos de verdad (pack CC0) ----
+  const SFX = {};
+  const SFX_FILES = ['tap', 'toggle', 'pop', 'popsmall', 'whoosh', 'whooshbig', 'sparkle', 'sparklebig', 'combo', 'star', 'fail', 'applause', 'confetti', 'popper', 'fireworks', 'coin', 'sting', 'start', 'appear'];
+  let sfxLoading = null;
+  function loadSfx() {
+    if (sfxLoading || !ctx) return sfxLoading;
+    sfxLoading = Promise.all(SFX_FILES.map(async n => {
+      try {
+        const res = await fetch('sfx/' + n + '.mp3');
+        const arr = await res.arrayBuffer();
+        SFX[n] = await new Promise((ok, ko) => ctx.decodeAudioData(arr, ok, ko));
+      } catch {}
+    }));
+    return sfxLoading;
+  }
+  function play(name, vol = 0.6, rate = 1) {
+    if (!ctx || !SFX[name] || (tv.role === 'tv' && tv.sound === 'off')) return;
+    const src = ctx.createBufferSource(); src.buffer = SFX[name]; src.playbackRate.value = rate;
+    const g = ctx.createGain(); g.gain.value = vol;
+    src.connect(g).connect(master); src.start();
+  }
+
+  // ---- Música del menú (original, con instrumentos reales) ----
+  const music = { buf: null, src: null, gain: null, on: store.get('menuMusic', true), loading: null };
+  async function musicStart() {
+    if (!music.on || !ctx || music.src || (tv.role === 'tv' && tv.sound === 'off')) return;
+    if (!music.buf) {
+      music.loading ||= fetch('music/menu.mp3').then(r => r.arrayBuffer()).then(a => new Promise((ok, ko) => ctx.decodeAudioData(a, ok, ko))).then(b => { music.buf = b; }).catch(() => {});
+      await music.loading;
+      if (!music.buf || !$('pickerOverlay').classList.contains('show') || music.src) return;
+    }
+    const src = ctx.createBufferSource(); src.buffer = music.buf; src.loop = true;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 1.2);
+    src.connect(g).connect(master); src.start();
+    music.src = src; music.gain = g;
+  }
+  function musicStop() {
+    if (!music.src) return;
+    const s = music.src, g = music.gain;
+    music.src = null;
+    try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(g.gain.value, ctx.currentTime); g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.5); s.stop(ctx.currentTime + 0.55); } catch {}
+  }
+
+  // ---- Fondo animado del menú ----
+  const BG_IMGS = ['note', 'notes', 'star', 'sparkles', 'balloon', 'butterfly', 'heartribbon', 'glowstar', 'blossom'].map(n => { const i = new Image(); i.src = 'img/' + n + '.webp'; return i; });
+  const menuBg = { raf: 0, items: [], t0: 0 };
+  function menuBgStart() {
+    const cv = $('menuBg'), c = cv.getContext('2d');
+    const fit = () => { const d = Math.min(2, window.devicePixelRatio || 1); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; c.setTransform(d, 0, 0, d, 0, 0); };
+    fit();
+    if (!menuBg.items.length) for (let i = 0; i < 26; i++) menuBg.items.push({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.9, r: Math.random() * 6, img: BG_IMGS[i % BG_IMGS.length], s: Math.random() * 6 });
+    cancelAnimationFrame(menuBg.raf);
+    const frame = () => {
+      if (!$('pickerOverlay').classList.contains('show')) return;
+      if (cv.width !== Math.round(cv.clientWidth * Math.min(2, window.devicePixelRatio || 1))) fit();
+      const w = cv.clientWidth, h = cv.clientHeight, t = now() / 1000;
+      const p = state.theme === 'princess';
+      const g = c.createLinearGradient(0, 0, w, h);
+      if (p) { g.addColorStop(0, '#3c096c'); g.addColorStop(0.45, '#9d4edd'); g.addColorStop(1, '#ff6fb5'); }
+      else { g.addColorStop(0, '#0b0b1e'); g.addColorStop(0.5, '#1f1147'); g.addColorStop(1, '#0d3b66'); }
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      // auroras
+      for (let k = 0; k < 3; k++) {
+        const cx = w * (0.2 + 0.3 * k + 0.08 * Math.sin(t * 0.3 + k)), cy = h * (0.3 + 0.25 * Math.cos(t * 0.25 + k * 2));
+        const rg = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.45);
+        const col = p ? ['rgba(255,214,102,.22)', 'rgba(123,223,242,.20)', 'rgba(255,154,213,.25)'][k] : ['rgba(232,177,74,.18)', 'rgba(70,179,255,.16)', 'rgba(192,101,255,.16)'][k];
+        rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = rg; c.fillRect(0, 0, w, h);
+      }
+      // destellos
+      for (let i = 0; i < 40; i++) {
+        const x = (i * 97.3 % 1) * w, y = (i * 61.7 % 1) * h;
+        c.globalAlpha = 0.25 + 0.5 * Math.sin(t * 2 + i) ** 2;
+        c.fillStyle = '#fff'; c.beginPath(); c.arc((x + i * 37) % w, (y + i * 53) % h, 1.4, 0, 7); c.fill();
+      }
+      // dibujos 3D que flotan
+      for (const it of menuBg.items) {
+        it.y -= 0.0006 * it.z; if (it.y < -0.15) { it.y = 1.1; it.x = Math.random(); }
+        const size = 26 + 46 * it.z;
+        const x = it.x * w + Math.sin(t * 0.8 + it.s) * 18 * it.z, y = it.y * h;
+        c.globalAlpha = 0.35 + 0.4 * it.z / 1.3;
+        c.save(); c.translate(x, y); c.rotate(Math.sin(t + it.r) * 0.3);
+        if (it.img.complete && it.img.naturalWidth) c.drawImage(it.img, -size / 2, -size / 2, size, size);
+        c.restore();
+      }
+      c.globalAlpha = 1;
+      menuBg.raf = requestAnimationFrame(frame);
+    };
+    frame();
+  }
+
+  // ---- Selector / menú ----
+  let pickMode = store.get('pickMode', 'learn');
+  let pickLevel = store.get('pickLevel', 1);
+  let pickCat = store.get('pickCat', 'kids');
+  $('tempo').value = store.get('tempo', 1);
+  const IMG = n => `img/${n}.webp`;
+  const COVER_BG = ['linear-gradient(135deg,#ffafcc,#cdb4db)', 'linear-gradient(135deg,#a2d2ff,#bde0fe)', 'linear-gradient(135deg,#ffd6a5,#fdffb6)', 'linear-gradient(135deg,#caffbf,#9bf6ff)', 'linear-gradient(135deg,#ffc6ff,#bdb2ff)', 'linear-gradient(135deg,#ffadad,#ffd6a5)'];
+  const starsHtml = st => [0, 1, 2].map(i => `<img src="img/star.webp" class="${i < st ? '' : 'off'}" alt="">`).join('');
+
+  function renderPlayers() {
+    const row = $('playersRow');
+    row.innerHTML = '';
+    const cur = players.current();
+    for (const p of players.list) {
+      const b = document.createElement('button');
+      const on = players.active.includes(p.id);
+      b.className = 'pbubble' + (on ? ' on' : '') + (cur && cur.id === p.id && players.active.length > 1 ? ' turn' : '');
+      b.innerHTML = `<img src="${IMG(p.animal)}" alt="">${p.name}<small>⭐ ${totalStars(p.id)}</small>`;
+      b.onclick = () => {
+        play('toggle', 0.5);
+        if (on) players.active = players.active.filter(x => x !== p.id);
+        else players.active.push(p.id);
+        players.save(); renderPicker();
+      };
+      row.appendChild(b);
+    }
+    const add = document.createElement('button');
+    add.className = 'pbubble add' + (players.list.length ? '' : ' pulse');
+    add.innerHTML = `<img src="${IMG('plus')}" alt="">${players.list.length ? 'Nuevo' : '¡Creá tu jugador!'}`;
+    add.onclick = () => openPlayer(null);
+    row.appendChild(add);
+    if (players.list.length) {
+      const ed = document.createElement('button');
+      ed.className = 'pbubble edit';
+      ed.innerHTML = `<img src="${IMG('pencil')}" alt="">Editar`;
+      ed.onclick = () => openPlayer(players.current() || players.list[0]);
+      row.appendChild(ed);
+    }
+    const act = players.active.filter(id => players.get(id));
+    $('turnInfo').textContent = !players.list.length ? '¡Primero creá tu jugador! 👆'
+      : !act.length ? 'Tocá tu burbuja para jugar 👆'
+      : act.length > 1 ? `Le toca a ${cur.name} · después ${players.get(act[(players.turn + 1) % act.length]).name}` : `Juega ${cur.name}`;
+  }
+
+  function renderPicker() {
+    const cur = players.current();
+    const ts = cur ? totalStars() : 0;
+    $('rank').textContent = cur ? `⭐ ${ts} · ${rankFor(ts)}` : '';
+    $('rank').hidden = !cur;
+    if (duo.connected && pickMode === 'guess') pickMode = 'learn';
+    for (const b of $('modeSeg').children) {
+      b.classList.toggle('on', b.dataset.mode === pickMode);
+      if (b.dataset.mode === 'guess') b.hidden = duo.connected;
+    }
+    $('btnDuo').textContent = duo.connected ? (duo.hand === 'right' ? '📱📱 Vos: 👉 Mano derecha' : '📱📱 Vos: 👈 Mano izquierda') : '📱📱 Dos manos';
+    $('btnDuo').classList.toggle('on', duo.connected);
+    const bg = store.get('bg', 'off');
+    $('btnBg').textContent = { off: '🥁 Fondo: nada', metro: '🥁 Metrónomo', base: '🥁 Base suave' }[bg];
+    $('btnBg').classList.toggle('on', bg !== 'off');
+    $('btnBg').hidden = pickMode === 'guess';
+    $('btnMusic').textContent = music.on ? '🔊' : '🔇';
+    $('catTabs').hidden = pickMode === 'guess';
+    for (const b of $('catTabs').children) b.classList.toggle('on', b.dataset.cat === pickCat);
+    $('levelTabs').hidden = pickMode !== 'guess' && pickCat === 'mias';
+    for (const b of $('levelTabs').querySelectorAll('button[data-level]')) b.classList.toggle('on', +b.dataset.level === pickLevel);
+    $('tempoLbl').textContent = Math.round(tempoVal() * 100) + '%';
+    $('tempoBox').style.visibility = pickMode === 'guess' ? 'hidden' : '';
+    $('viewSeg').hidden = pickMode !== 'learn';
+    const view = store.get('view', 'blocks');
+    for (const b of $('viewSeg').children) b.classList.toggle('on', b.dataset.view === view);
+    renderPlayers();
+    const list = $('songList');
+    list.innerHTML = '';
+    let i = 0;
+    const card = (cls, img, inner, onClick, delay) => {
+      const el = document.createElement('div');
+      el.className = 'song ' + cls;
+      el.style.animationDelay = (delay * 0.04) + 's';
+      el.innerHTML = `<div class="cover" style="background:${COVER_BG[delay % COVER_BG.length]}"><img src="${IMG(img)}" alt=""></div><div class="sinfo">${inner}</div>`;
+      el.addEventListener('click', onClick);
+      list.appendChild(el);
+      return el;
+    };
+    if (pickMode === 'guess') {
+      const g = GUESS_LEVELS[pickLevel - 1];
+      const best = getBest('guess', g.id);
+      card('wide', 'crystal', `<div class="nm">▶ ${g.name}</div><div class="ds">${g.desc}. Aparece una nota en el pentagrama: ¡tocá la tecla correcta!</div>
+        <div class="st">${starsHtml(best?.stars || 0)}</div><div class="bs">${best ? 'Récord: ' + best.score.toLocaleString('es-AR') : '¡Nuevo!'}</div>`, () => tryStart(g, 'guess'), 0);
+      numberize();
+      return;
+    }
+    const songs = SONGS.filter(s => (s.cat || 'kids') === pickCat && (pickCat === 'mias' || s.level === pickLevel));
+    if (pickCat === 'mias') {
+      card('add', 'plus', `<div class="nm">Cargar canción</div><div class="ds">Elegí un archivo MIDI (.mid) y se vuelve lección</div>`, () => $('midiFile').click(), i++);
+    }
+    for (const s of songs) {
+      const best = getBest(pickMode, s.id);
+      const hands = s.level === 3 || duo.connected ? '<span class="badge2">🙌 dos manos</span>' : '';
+      const el = card('', s.img || 'notes', `<div class="nm">${s.name}</div><div class="st">${starsHtml(best?.stars || 0)}</div>
+        <div class="bs">${best ? 'Récord: ' + best.score.toLocaleString('es-AR') : '¡Nueva!'}</div>`, () => tryStart(s, pickMode), i++);
+      el.querySelector('.cover').insertAdjacentHTML('beforeend', `<button class="pv" title="Escuchar">🎧</button>${hands}`);
+      el.querySelector('.pv').addEventListener('click', e => { e.stopPropagation(); togglePreview(s, e.currentTarget); });
+      if (s.cat === 'mias') {
+        el.querySelector('.cover').insertAdjacentHTML('beforeend', '<button class="del" title="Borrar">🗑️</button>');
+        el.querySelector('.del').addEventListener('click', e => { e.stopPropagation(); deleteMySong(s.id); });
+      }
+    }
+    if (!songs.length && pickCat !== 'mias') list.insertAdjacentHTML('beforeend', '<div class="empty">No hay canciones en este nivel todavía. ¡Probá otro! 🎵</div>');
+    numberize();
+  }
+
+  // Antes de jugar hay que elegir quién juega
+  function tryStart(song, mode) {
+    const padOnly = tv.role === 'pad' && tv.connected;
+    if (!players.list.length && !padOnly) { play('fail', 0.4); toast('¡Primero creá tu jugador! 👆', 2500); openPlayer(null); return; }
+    if (players.list.length && !players.active.filter(id => players.get(id)).length) {
+      players.active = [players.current()?.id || players.list[0].id]; players.save();
+    }
+    store.set('lastSong', song.id);
+    play('start', 0.55);
+    musicStop();
+    startGame(song, mode);
+  }
+
+  $('modeSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    play('toggle', 0.5);
+    pickMode = b.dataset.mode; store.set('pickMode', pickMode); renderPicker();
+  });
+  $('catTabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    play('whoosh', 0.5);
+    pickCat = b.dataset.cat; store.set('pickCat', pickCat); renderPicker();
+  });
+  $('viewSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    play('tap', 0.5);
+    store.set('view', b.dataset.view); renderPicker();
+  });
+  $('btnBg').onclick = () => {
+    const order = ['off', 'metro', 'base'];
+    const next = order[(order.indexOf(store.get('bg', 'off')) + 1) % 3];
+    store.set('bg', next); renderPicker();
+    if (next !== 'off') {
+      initAudio();
+      const t = ctx.currentTime + 0.05;
+      if (next === 'metro') { bgClick(t, true); bgClick(t + 0.3, false); }
+      else { bgKick(t); bgHat(t + 0.3); }
+    }
+    if (tv.role === 'pad' && tv.connected && next !== 'off') toast('En modo tele, el fondo suena en la tele (activá su sonido 🔊)', 3500);
+  };
+  $('levelTabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-level]'); if (!b) return;
+    play('whoosh', 0.45);
+    pickLevel = +b.dataset.level; store.set('pickLevel', pickLevel); renderPicker();
+  });
+  $('tempo').addEventListener('input', e => {
+    store.set('tempo', parseFloat(e.target.value));
+    $('tempoLbl').textContent = Math.round(parseFloat(e.target.value) * 100) + '%';
+  });
+  $('btnMusic').onclick = () => {
+    music.on = !music.on; store.set('menuMusic', music.on);
+    if (music.on) musicStart(); else musicStop();
+    renderPicker();
+  };
+  $('menuFull').onclick = () => fsEl() ? exitFullscreen() : enterFullscreen();
+  $('hudFull').onclick = () => fsEl() ? exitFullscreen() : enterFullscreen();
+  function openPicker() {
+    initAudio();
+    loadSfx();
+    hideAll();
+    if (game.active) endGameUI();
+    renderPicker();
+    show('pickerOverlay');
+    play('whooshbig', 0.4);
+    menuBgStart();
+    musicStart();
+  }
+  $('btnPlay').onclick = openPicker;
+  $('pickClose').onclick = () => { stopPreview(); musicStop(); play('tap', 0.5); hide('pickerOverlay'); };
+
+  // ---- Editor de jugador ----
+  let editing = null, editAnimal = 'unicorn';
+  function openPlayer(p) {
+    editing = p;
+    editAnimal = p?.animal || ANIMALS[players.list.length % ANIMALS.length];
+    $('pTitle').textContent = p ? 'Editar jugador' : '¿Quién sos?';
+    $('pName').value = p?.name || '';
+    $('pReset').hidden = !p; $('pDelete').hidden = !p;
+    const box = $('pAnimals'); box.innerHTML = '';
+    for (const a of ANIMALS) {
+      const b = document.createElement('button');
+      b.innerHTML = `<img src="${IMG(a)}" alt="">`;
+      b.classList.toggle('on', a === editAnimal);
+      b.onclick = () => { editAnimal = a; play('pop', 0.5); for (const x of box.children) x.classList.toggle('on', x === b); };
+      box.appendChild(b);
+    }
+    show('playerOverlay');
+    setTimeout(() => { if (!document.body.classList.contains('tvkeys')) $('pName').focus(); }, 50);
+  }
+  $('pSave').onclick = () => {
+    const name = $('pName').value.trim() || (editing ? editing.name : 'Jugador ' + (players.list.length + 1));
+    if (editing) { editing.name = name; editing.animal = editAnimal; }
+    else {
+      const p = { id: 'p' + Date.now().toString(36), name, animal: editAnimal };
+      if (!players.list.length) migrateLegacy(p.id);
+      players.list.push(p);
+      players.active.push(p.id);
+    }
+    players.save();
+    play('sparkle', 0.6);
+    hide('playerOverlay'); renderPicker();
+  };
+  $('pCancel').onclick = () => { hide('playerOverlay'); numberize(); };
+  $('pReset').onclick = () => {
+    if (!editing || !confirm(`¿Borrar todos los puntajes y estrellas de ${editing.name}?`)) return;
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('piano.best.') && k.endsWith('.' + editing.id)) keys.push(k); }
+      keys.forEach(k => localStorage.removeItem(k));
+    } catch {}
+    toast('Puntajes reiniciados', 2000);
+    hide('playerOverlay'); renderPicker();
+  };
+  $('pDelete').onclick = () => {
+    if (!editing || !confirm(`¿Borrar a ${editing.name}?`)) return;
+    players.list = players.list.filter(p => p !== editing);
+    players.active = players.active.filter(id => id !== editing.id);
+    players.save();
+    hide('playerOverlay'); renderPicker();
+  };
+  $('pName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('pSave').click(); });
+  $('pName').addEventListener('keyup', e => e.stopPropagation());
+
+  // ---- Importar canciones MIDI ----
+  const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const midiName = m => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+  function parseMidi(buf) {
+    const d = new DataView(buf); let p = 0;
+    const str = n => { let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(d.getUint8(p + i)); p += n; return s; };
+    const u32 = () => { const v = d.getUint32(p); p += 4; return v; };
+    const u16 = () => { const v = d.getUint16(p); p += 2; return v; };
+    if (str(4) !== 'MThd') throw new Error('No es un archivo MIDI');
+    const hl = u32(); u16(); const ntr = u16(), div = u16(); p += hl - 6;
+    if (div & 0x8000) throw new Error('Este MIDI usa un formato de tiempo que no se puede leer');
+    let tempo = 500000, tempoSet = false;
+    const parts = new Map();
+    for (let t = 0; t < ntr && p < d.byteLength - 8; t++) {
+      const id = str(4), len = u32(), end = p + len;
+      if (id !== 'MTrk') { p = end; continue; }
+      let tick = 0, run = 0; const on = {};
+      const vlq = () => { let v = 0, b; do { b = d.getUint8(p++); v = (v << 7) | (b & 0x7f); } while (b & 0x80); return v; };
+      while (p < end) {
+        tick += vlq();
+        let st = d.getUint8(p);
+        if (st < 0x80) st = run; else { p++; if (st < 0xf0) run = st; }
+        if (st === 0xff) {
+          const mt = d.getUint8(p++), ml = vlq();
+          if (mt === 0x51 && !tempoSet) { tempo = (d.getUint8(p) << 16) | (d.getUint8(p + 1) << 8) | d.getUint8(p + 2); tempoSet = true; }
+          p += ml; continue;
+        }
+        if (st === 0xf0 || st === 0xf7) { p += vlq(); continue; }
+        const type = st & 0xf0, ch = st & 0x0f;
+        if (type === 0x90 || type === 0x80) {
+          const n = d.getUint8(p++), v = d.getUint8(p++), key = ch * 128 + n;
+          if (type === 0x90 && v > 0) (on[key] ||= []).push(tick);
+          else {
+            const s = on[key]?.shift();
+            if (s !== undefined && ch !== 9) {
+              const pk = t + ':' + ch;
+              if (!parts.has(pk)) parts.set(pk, []);
+              parts.get(pk).push({ midi: n, start: s / div, end: tick / div });
+            }
+          }
+          continue;
+        }
+        p += (type === 0xc0 || type === 0xd0) ? 1 : 2;
+      }
+      p = end;
+    }
+    return { bpm: Math.round(60e6 / tempo), parts: [...parts.values()].filter(n => n.length >= 2) };
+  }
+  const FIGS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+  const q4 = b => Math.round(b * 4) / 4;
+  function fillRest(tokens, beats) {
+    let r = Math.round(beats * 4) / 4;
+    while (r >= 0.25) { const f = [...FIGS].reverse().find(x => x <= r + 1e-6); tokens.push('R:' + f); r = Math.round((r - f) * 4) / 4; }
+  }
+  // Convierte una parte en el formato de canciones: "NOTA:duración" (los acordes con +)
+  function partToString(notes, t0, maxNotes, melody) {
+    const groups = new Map();
+    for (const n of notes) {
+      const s = q4(n.start - t0); if (s < 0) continue;
+      if (!groups.has(s)) groups.set(s, []);
+      groups.get(s).push(n);
+    }
+    const starts = [...groups.keys()].sort((a, b) => a - b).slice(0, maxNotes);
+    const tokens = []; let cur = 0;
+    starts.forEach((s, i) => {
+      if (s > cur) fillRest(tokens, s - cur);
+      let g = groups.get(s).sort((a, b) => b.midi - a.midi);
+      g = melody ? [g[0]] : g.slice(-3);
+      const next = starts[i + 1] ?? Infinity;
+      const want = Math.max(0.25, q4(Math.max(...g.map(n => n.end - n.start))));
+      const room = next - s;
+      const dur = [...FIGS].reverse().find(f => f <= Math.min(want, room) + 1e-6) || 0.25;
+      tokens.push(g.map(n => midiName(Math.max(21, Math.min(108, n.midi)))).join('+') + ':' + dur);
+      cur = s + dur;
+      if (dur < room && room !== Infinity) { fillRest(tokens, Math.min(room, 64) - dur); cur = s + Math.min(room, 64); }
+    });
+    return { str: tokens.join(' '), len: cur };
+  }
+  function midiToSong(buf, fileName) {
+    const { bpm, parts } = parseMidi(buf);
+    if (!parts.length) throw new Error('No encontré notas en el archivo');
+    const avg = ps => ps.reduce((a, n) => a + n.midi, 0) / ps.length;
+    const sorted = parts.slice().sort((a, b) => avg(b) - avg(a));
+    const mel = sorted.find(ps => ps.length >= 6) || sorted[0];
+    const low = sorted[sorted.length - 1];
+    const bass = low !== mel && avg(low) < avg(mel) - 5 ? low : null;
+    const t0 = Math.floor(Math.min(...mel.map(n => n.start)));
+    const m = partToString(mel, t0, 220, true);
+    let b = bass ? partToString(bass.filter(n => n.start - t0 < m.len), t0, 400, false) : { str: '', len: 0 };
+    const total = Math.max(m.len, b.len);
+    const mt = [m.str]; if (total > m.len) fillRest(mt, total - m.len);
+    const bt = b.str ? [b.str] : []; if (total > b.len) fillRest(bt, total - b.len);
+    return {
+      id: 'mid_' + Date.now().toString(36), cat: 'mias', img: 'notes', meter: 4, pickup: 0,
+      name: fileName.replace(/\.(mid|midi)$/i, '').replace(/[_-]+/g, ' ').slice(0, 40) || 'Mi canción',
+      emoji: '🎼', level: 2, bpm: Math.max(40, Math.min(200, bpm)),
+      notes: mt.join(' '), bass: bt.join(' '),
+    };
+  }
+  $('midiFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const raw = midiToSong(await f.arrayBuffer(), f.name);
+      const mine = store.get('mySongs', []); mine.push(raw); store.set('mySongs', mine);
+      SONGS.push(prepSong(raw));
+      play('sparklebig', 0.6);
+      toast(`🎼 "${raw.name}" lista para aprender`, 3000);
+      renderPicker();
+    } catch (err) { play('fail', 0.5); toast('No pude leer ese archivo: ' + err.message, 4000); }
+  });
+  function deleteMySong(id) {
+    const s = SONGS.find(x => x.id === id);
+    if (!s || !confirm(`¿Borrar "${s.name}"?`)) return;
+    store.set('mySongs', store.get('mySongs', []).filter(x => x.id !== id));
+    SONGS.splice(SONGS.indexOf(s), 1);
+    renderPicker();
+  }
+
+  // ---- Control remoto de la tele: números en los botones ----
+  function topScreen() {
+    const shown = [...document.querySelectorAll('.overlay.show')];
+    return shown[shown.length - 1] || (document.body.classList.contains('ingame') ? $('hud') : $('bar'));
+  }
+  function numberize() {
+    document.querySelectorAll('[data-k]').forEach(e => e.removeAttribute('data-k'));
+    const root = topScreen(); if (!root) return;
+    const els = [...root.querySelectorAll('button, .song')].filter(e => e.offsetParent !== null && !e.closest('[hidden]') && !e.classList.contains('pv') && !e.classList.contains('del') && !e.hasAttribute('data-main'));
+    let n = 1;
+    for (const e of els) { e.dataset.k = n++; }
+  }
+  let keyBuf = '', keyT = 0;
+  function pressNumber(d) {
+    const root = topScreen();
+    if (!keyBuf && d === '0') {
+      const main = root?.querySelector('[data-main]:not([hidden])');
+      if (main) { main.click(); return; }
+      if (root === $('pickerOverlay')) { const last = SONGS.find(s => s.id === store.get('lastSong')); if (last && pickMode !== 'guess') return tryStart(last, pickMode); }
+      const first = root?.querySelector('.song[data-k], [data-k]'); first?.click();
+      return;
+    }
+    keyBuf += d;
+    clearTimeout(keyT);
+    const exact = root?.querySelector(`[data-k="${keyBuf}"]`);
+    const longer = [...(root?.querySelectorAll('[data-k]') || [])].some(e => e.dataset.k.length > keyBuf.length && e.dataset.k.startsWith(keyBuf));
+    const fire = () => { const el = root?.querySelector(`[data-k="${keyBuf}"]`); keyBuf = ''; el?.click(); };
+    if (exact && !longer) fire(); else keyT = setTimeout(fire, 900);
+  }
+  function goBack() {
+    if ($('playerOverlay').classList.contains('show')) return $('pCancel').click();
+    if (game.active && !game.ended && !$('pauseOverlay').classList.contains('show')) return isPad() ? padSend({ t: 'pause' }) : pause();
+    if ($('pauseOverlay').classList.contains('show') || $('resultOverlay').classList.contains('show')) return openPicker();
+    if ($('duoOverlay').classList.contains('show')) return hide('duoOverlay');
+    if ($('pickerOverlay').classList.contains('show')) { if (HUB_CODE && tv.role === 'tv') return goHubTv(); return $('pickClose').click(); }
+  }
+  window.addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    const kc = e.keyCode;
+    let d = null;
+    if (kc >= 48 && kc <= 57) d = String(kc - 48); else if (kc >= 96 && kc <= 105) d = String(kc - 96);
+    if (d !== null && !e.ctrlKey && !e.metaKey) {
+      document.body.classList.add('tvkeys');
+      numberize();
+      e.preventDefault(); e.stopImmediatePropagation();
+      pressNumber(d);
+      return;
+    }
+    if (['Backspace', 'GoBack', 'BrowserBack'].includes(e.key) || kc === 10009 || kc === 461) {
+      e.preventDefault(); e.stopImmediatePropagation(); goBack();
+    }
+  }, true);
+  if (/[?&](tv|hub)\b/.test(location.search)) document.body.classList.add('tvkeys');
 
   function finishGame() {
     if (game.ended) return;
@@ -1485,6 +2028,7 @@
       stars = acc >= 0.9 ? 3 : acc >= 0.7 ? 2 : acc >= 0.3 ? 1 : 0;
       stats = [['✨', 'Perfectos', c.perfect], ['💖', 'Genial', c.great], ['🌸', 'Bien', c.good], ['💧', 'Ups', c.miss], ['🔥', 'Combo', game.maxCombo]];
     }
+    const who = players.current();
     const prev = getBest(game.mode, game.song.id);
     const record = !prev || game.score > prev.score;
     store.set(bestKey(game.mode, game.song.id), {
@@ -1494,7 +2038,11 @@
     game.myResult = { score: game.score, stars };
     if (game.duo) duoSend({ t: 'result', score: game.score, stars });
     if (game.tv) for (const pad of tv.pads) tvSend(pad, { t: 'end', stars, team: game.score, mine: game.padScore[pad.id] || 0, title: game.song.emoji + ' ' + game.song.name, stats });
-    showResults(stars, stats, record && game.score > 0);
+    // Turnos: el próximo juega el siguiente de la lista
+    const act = players.active.filter(id => players.get(id));
+    let nextLine = '';
+    if (act.length > 1) { players.turn = (players.turn + 1) % act.length; players.save(); nextLine = `Ahora le toca a ${players.current().name} 👉`; }
+    showResults(stars, stats, record && game.score > 0, game.score, null, who, nextLine);
   }
 
   function renderDuoResult() {
@@ -1513,12 +2061,13 @@
     el.innerHTML = `${other}: <b>${p.score.toLocaleString('es-AR')}</b> ${'⭐'.repeat(p.stars)} · 🤝 Equipo: <b>${team.toLocaleString('es-AR')}</b>`;
   }
 
-  function showResults(stars, stats, record, score = game.score, songLine = null) {
+  function showResults(stars, stats, record, score = game.score, songLine = null, who = null, nextLine = '') {
     const titles = state.theme === 'princess'
       ? ['¡Seguí practicando! 🌷', '¡Bien hecho! 🌸', '¡Muy bien! 💖', '¡Increíble! 👑']
       : ['¡Seguí practicando!', '¡Bien hecho!', '¡Muy bien!', '¡Increíble!'];
-    $('resTitle').textContent = titles[stars];
-    $('resSong').textContent = songLine ? songLine : game.mode === 'guess' ? `${game.song.emoji} ${game.song.name}` : `${game.song.emoji} ${game.song.name} · ${game.mode === 'learn' ? 'Aprender' : 'Desafío'} · ${Math.round(game.tempo * 100)}%`;
+    $('resTitle').textContent = (who ? who.name + ': ' : '') + titles[stars];
+    $('resTrophy').src = IMG(stars === 3 ? 'trophy' : stars === 2 ? 'crown' : stars === 1 ? 'glowstar' : 'seedling');
+    $('resSong').textContent = (songLine ? songLine : game.mode === 'guess' ? `${game.song.emoji} ${game.song.name}` : `${game.song.emoji} ${game.song.name} · ${game.mode === 'learn' ? 'Aprender' : 'Desafío'} · ${Math.round(game.tempo * 100)}%`) + (nextLine ? '  ·  ' + nextLine : '');
     $('resStats').innerHTML = stats.map(([e, l, v]) => `<div>${e} ${l}<b>${v}</b></div>`).join('');
     $('resRecord').hidden = !record;
     if (songLine === null) renderDuoResult();
@@ -1526,6 +2075,8 @@
     starEls.forEach(s => s.classList.remove('lit'));
     show('resultOverlay');
     fx.style.zIndex = 60;
+    loadSfx();
+    play('sting', 0.5);
     const target = score, t0 = now();
     const step = () => {
       const k = Math.min(1, (now() - t0) / 900);
@@ -1536,109 +2087,15 @@
     for (let i = 0; i < stars; i++) {
       setTimeout(() => {
         starEls[i].classList.add('lit');
-        chime([hz(76 + i * 4), hz(83 + i * 4)], 0.08, 0.12);
+        play('star', 0.55, 1 + i * 0.12);
         const r = starEls[i].getBoundingClientRect();
-        sparkle(r.left + r.width / 2, r.top + r.height / 2, '#ffd166', 14, 1.2);
-      }, 450 + i * 420);
+        sparkle(r.left + r.width / 2, r.top + r.height / 2, '#ffd166', 16, 1.3);
+      }, 600 + i * 450);
     }
-    if (stars >= 2) setTimeout(() => { confetti(stars === 3 ? 160 : 90); chime([hz(72), hz(76), hz(79), hz(84)], 0.09, 0.1); }, 450 + stars * 420);
+    const tEnd = 600 + stars * 450;
+    if (stars >= 2) setTimeout(() => { confetti(stars === 3 ? 180 : 100); play(stars === 3 ? 'fireworks' : 'confetti', 0.5); if (stars === 3) play('applause', 0.45); }, tEnd);
+    if (record) setTimeout(() => play('coin', 0.55), tEnd + 300);
   }
-
-  // ---- Selector ----
-  let pickMode = store.get('pickMode', 'learn');
-  let pickLevel = store.get('pickLevel', 1);
-  $('tempo').value = store.get('tempo', 1);
-
-  function renderPicker() {
-    $('pickTitle').textContent = state.theme === 'princess' ? '✨ ¿Qué tocamos hoy? ✨' : '¿Qué tocamos hoy?';
-    const ts = totalStars();
-    $('rank').textContent = `⭐ ${ts} · ${rankFor(ts)}`;
-    if (duo.connected && pickMode === 'guess') pickMode = 'learn';
-    for (const b of $('modeSeg').children) {
-      b.classList.toggle('on', b.dataset.mode === pickMode);
-      if (b.dataset.mode === 'guess') b.hidden = duo.connected;
-    }
-    $('btnDuo').textContent = duo.connected ? (duo.hand === 'right' ? '📱📱 Vos: 👉 Mano derecha' : '📱📱 Vos: 👈 Mano izquierda') : '📱📱 Dos manos';
-    $('btnDuo').classList.toggle('on', duo.connected);
-    const bg = store.get('bg', 'off');
-    $('btnBg').textContent = { off: '🥁 Fondo: nada', metro: '🥁 Metrónomo', base: '🥁 Base suave' }[bg];
-    $('btnBg').classList.toggle('on', bg !== 'off');
-    $('btnBg').hidden = pickMode === 'guess';
-    for (const b of $('levelTabs').querySelectorAll('button[data-level]')) b.classList.toggle('on', +b.dataset.level === pickLevel);
-    $('tempoLbl').textContent = Math.round(tempoVal() * 100) + '%';
-    $('tempoBox').style.visibility = pickMode === 'guess' ? 'hidden' : '';
-    $('viewSeg').hidden = pickMode !== 'learn';
-    const view = store.get('view', 'blocks');
-    for (const b of $('viewSeg').children) b.classList.toggle('on', b.dataset.view === view);
-    const list = $('songList');
-    list.innerHTML = '';
-    if (pickMode === 'guess') {
-      const g = GUESS_LEVELS[pickLevel - 1];
-      const best = getBest('guess', g.id);
-      const st = best?.stars || 0;
-      const card = document.createElement('div');
-      card.className = 'song wide';
-      card.innerHTML = `<div class="em">${g.emoji}</div>
-        <div><div class="nm">▶ ${g.name}</div><div class="ds">${g.desc}. Aparece una nota en el pentagrama: ¡tocá la tecla correcta!</div>
-        <div class="st">${[0,1,2].map(i => `<span class="${i < st ? '' : 'off'}">⭐</span>`).join('')}</div>
-        <div class="bs">${best ? 'Récord: ' + best.score.toLocaleString('es-AR') : '¡Nuevo!'}</div></div>`;
-      card.addEventListener('click', () => startGame(g, 'guess'));
-      list.appendChild(card);
-      return;
-    }
-    for (const s of SONGS.filter(s => s.level === pickLevel)) {
-      const best = getBest(pickMode, s.id);
-      const st = best?.stars || 0;
-      const card = document.createElement('div');
-      card.className = 'song';
-      const hands = s.level === 3 || duo.connected ? '<span class="hands" title="Dos manos">🙌</span>' : '';
-      card.innerHTML = `<div class="em">${s.emoji}</div>
-        <div><div class="nm">${s.name} ${hands}</div>
-        <div class="st">${[0,1,2].map(i => `<span class="${i < st ? '' : 'off'}">⭐</span>`).join('')}</div>
-        <div class="bs">${best ? 'Récord: ' + best.score.toLocaleString('es-AR') : '¡Nueva!'}</div></div>
-        <button class="pv" title="Escuchar">🎧</button>`;
-      card.querySelector('.pv').addEventListener('click', e => { e.stopPropagation(); togglePreview(s, e.currentTarget); });
-      card.addEventListener('click', () => startGame(s, pickMode));
-      list.appendChild(card);
-    }
-  }
-  $('modeSeg').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    pickMode = b.dataset.mode; store.set('pickMode', pickMode); renderPicker();
-  });
-  $('viewSeg').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    store.set('view', b.dataset.view); renderPicker();
-  });
-  $('btnBg').onclick = () => {
-    const order = ['off', 'metro', 'base'];
-    const next = order[(order.indexOf(store.get('bg', 'off')) + 1) % 3];
-    store.set('bg', next); renderPicker();
-    if (next !== 'off') {
-      initAudio();
-      const t = ctx.currentTime + 0.05;
-      if (next === 'metro') { bgClick(t, true); bgClick(t + 0.3, false); }
-      else { bgKick(t); bgHat(t + 0.3); }
-    }
-    if (tv.role === 'pad' && tv.connected && next !== 'off') toast('En modo tele, el fondo suena en la tele (activá su sonido 🔊)', 3500);
-  };
-  $('levelTabs').addEventListener('click', e => {
-    const b = e.target.closest('button[data-level]'); if (!b) return;
-    pickLevel = +b.dataset.level; store.set('pickLevel', pickLevel); renderPicker();
-  });
-  $('tempo').addEventListener('input', e => {
-    store.set('tempo', parseFloat(e.target.value));
-    $('tempoLbl').textContent = Math.round(parseFloat(e.target.value) * 100) + '%';
-  });
-  function openPicker() {
-    initAudio();
-    hideAll();
-    if (game.active) endGameUI();
-    renderPicker();
-    show('pickerOverlay');
-  }
-  $('btnPlay').onclick = openPicker;
-  $('pickClose').onclick = () => { stopPreview(); hide('pickerOverlay'); };
 
   // Escuchar la canción (las dos manos) antes de jugar
   let preview = null;
@@ -2117,6 +2574,9 @@
   // Sonidos de acierto y error en el celular
   function sfx(kind) {
     if (!ctx) return;
+    if (SFX.sparkle && kind === 'great') return play('sparkle', 0.45);
+    if (SFX.popsmall && kind === 'ok') return play('popsmall', 0.5);
+    if (SFX.fail && (kind === 'bad' || kind === 'miss')) return play('fail', kind === 'bad' ? 0.35 : 0.22);
     if (kind === 'ok') chime([hz(88), hz(95)], 0.05, 0.07);
     else if (kind === 'great') chime([hz(84), hz(91), hz(96)], 0.045, 0.08);
     else {
@@ -2180,8 +2640,8 @@
   };
 
   // ================== Controles generales ==================
-  function show(id) { $(id).classList.add('show'); }
-  function hide(id) { $(id).classList.remove('show'); }
+  function show(id) { $(id).classList.add('show'); setTimeout(numberize, 30); }
+  function hide(id) { $(id).classList.remove('show'); setTimeout(numberize, 30); }
   function hideAll() { ['pickerOverlay', 'pauseOverlay', 'resultOverlay', 'duoOverlay', 'tvOverlay'].forEach(hide); fx.style.zIndex = 30; }
   function status(t) { $('status').textContent = t; }
   let toastT;
@@ -2350,7 +2810,7 @@
   }
 
   // Ganchos para pruebas automáticas
-  window.__piano = { game, noteOn, noteOff, gameTime, SONGS, startGame, keyScreen, duo, tv, ctrl };
+  window.__piano = { game, noteOn, noteOff, gameTime, SONGS, startGame, keyScreen, duo, tv, ctrl, players };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

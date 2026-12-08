@@ -24,4 +24,15 @@ Piano web de 88 teclas (La0 a Do8), pensado para tocar en el celular en horizont
 
 Sin build: es un sitio estático (`index.html`). Deploy en Vercel.
 
+## Menú de juego
+- Menú estilo arcade con música propia de fondo (compuesta para el juego y tocada con instrumentos reales), fondo animado y sonidos de verdad.
+- **¿Quién juega?**: jugadores con animalito; estrellas y récords por jugador; si juegan varios, van por turnos.
+- Categorías: Infantiles, **Clásicos de película** (música clásica de dominio público que usaron películas y dibujos: Grieg, Pachelbel, Mozart, Brahms, Bach…) y **Mis canciones** (cargá un archivo MIDI y se vuelve lección).
+- En la tele se maneja con los números del control (insignias amarillas; 0 = acción principal; volver = atrás).
+
+## Créditos
+- Dibujos 3D: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (MIT).
+- Efectos de sonido: SFX Kit de Wyzowl vía `@fastmotion/sfx` (CC0).
+- Tipografías: Fredoka (OFL) y Luckiest Guy (Apache 2.0), vía Fontsource.
+- Música del menú: original, con muestras FluidR3 GM (CC BY 3.0) de [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts).
 Sonido: muestras del *Salamander Grand Piano* de Alexander Holm (CC-BY 3.0), vía [Tone.js audio](https://github.com/Tonejs/audio).
