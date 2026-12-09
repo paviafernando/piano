@@ -27,7 +27,7 @@ Sin build: es un sitio estático (`index.html`). Deploy en Vercel.
 ## Menú de juego
 - Menú estilo arcade con música propia de fondo (compuesta para el juego y tocada con instrumentos reales), fondo animado y sonidos de verdad.
 - **¿Quién juega?**: jugadores con animalito; estrellas y récords por jugador; si juegan varios, van por turnos.
-- Categorías: Infantiles, **Clásicos de película** (música clásica de dominio público que usaron películas y dibujos: Grieg, Pachelbel, Mozart, Brahms, Bach…) y **Mis canciones** (cargá un archivo MIDI y se vuelve lección).
+- Categorías: Infantiles, **Clásicos de película** (música clásica de dominio público que usaron películas y dibujos: Grieg, Pachelbel, Mozart, Brahms, Bach…) y **Mis canciones**: cargá un archivo MIDI o **grabá la canción tocándola** (en pantalla, con el teclado de la compu o con un teclado MIDI por USB/Bluetooth), con metrónomo; después podés grabar la mano izquierda mientras suena la melodía, corregir notas (más aguda/grave, duración, borrar), elegir nombre y tapa.
 - En la tele se maneja con los números del control (insignias amarillas; 0 = acción principal; volver = atrás).
 
 ## Créditos

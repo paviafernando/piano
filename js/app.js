@@ -201,6 +201,7 @@
     initAudio();
     if (held.has(midi)) return;
     held.add(midi);
+    if (rec.phase !== 'idle') recNoteOn(midi);
     sustained.delete(midi);
     startVoice(midi);
     const el = keyEls[midi];
@@ -213,6 +214,7 @@
   function noteOff(midi) {
     if (!held.has(midi)) return;
     held.delete(midi);
+    if (rec.phase !== 'idle') recNoteOff(midi);
     keyEls[midi]?.classList.remove('down');
     if (state.sustain && !game.active) sustained.add(midi); else stopVoice(midi);
     drawMini();
@@ -1690,6 +1692,7 @@
     }
     const songs = SONGS.filter(s => (s.cat || 'kids') === pickCat && (pickCat === 'mias' || s.level === pickLevel));
     if (pickCat === 'mias') {
+      card('add', 'notes', `<div class="nm">🔴 Grabar canción</div><div class="ds">Tocala en el piano (o en un teclado MIDI) y queda como lección</div>`, () => recEnter('right'), i++);
       card('add', 'plus', `<div class="nm">Cargar canción</div><div class="ds">Elegí un archivo MIDI (.mid) y se vuelve lección</div>`, () => $('midiFile').click(), i++);
     }
     for (const s of songs) {
@@ -1900,8 +1903,10 @@
       let g = groups.get(s).sort((a, b) => b.midi - a.midi);
       g = melody ? [g[0]] : g.slice(-3);
       const next = starts[i + 1] ?? Infinity;
-      const want = Math.max(0.25, q4(Math.max(...g.map(n => n.end - n.start))));
+      let want = Math.max(0.25, q4(Math.max(...g.map(n => n.end - n.start))));
       const room = next - s;
+      // Legato: si el hueco hasta la próxima nota es chico, la nota dura hasta ahí (al tocar se suelta un poquito antes)
+      if (room !== Infinity && room <= 4 && room - want <= Math.max(0.25, want * 0.5)) want = room;
       const dur = [...FIGS].reverse().find(f => f <= Math.min(want, room) + 1e-6) || 0.25;
       tokens.push(g.map(n => midiName(Math.max(21, Math.min(108, n.midi)))).join('+') + ':' + dur);
       cur = s + dur;
@@ -1950,10 +1955,217 @@
     renderPicker();
   }
 
+  // ================== Modo grabar: tocar una canción y guardarla como lección ==================
+  const rec = { phase: 'idle', bpm: store.get('recBpm', 90), metro: true, t0: 0, open: new Map(), notes: [], hand: 'right',
+    draft: { notes: '', bass: '' }, timer: null, nextBeat: 0, playback: [], sel: -1, editHand: 'right', cover: 'notes' };
+  const recMsb = () => 60000 / rec.bpm;
+
+  // Teclado MIDI de verdad (USB o Bluetooth), si el navegador lo permite
+  let midiAccess = null;
+  async function initMidiInput() {
+    if (midiAccess || !navigator.requestMIDIAccess) return;
+    try {
+      midiAccess = await navigator.requestMIDIAccess();
+      const hook = () => {
+        for (const inp of midiAccess.inputs.values()) {
+          inp.onmidimessage = e => {
+            const [st, n, v] = e.data; const type = st & 0xf0;
+            if (n < FIRST || n > LAST) return;
+            if (type === 0x90 && v > 0) noteOn(n);
+            else if (type === 0x80 || (type === 0x90 && v === 0)) noteOff(n);
+          };
+        }
+      };
+      hook();
+      midiAccess.onstatechange = () => { hook(); };
+      if ([...midiAccess.inputs.values()].length) toast('🎹 Teclado MIDI conectado', 2500);
+    } catch {}
+  }
+
+  function recEnter(hand = 'right') {
+    stopPreview(); musicStop(); hideAll();
+    initAudio(); initMidiInput();
+    rec.hand = hand; rec.phase = 'idle';
+    if (hand === 'right') rec.draft = { notes: '', bass: '' };
+    document.body.classList.add('recmode');
+    $('bar').hidden = true; $('recbar').hidden = false;
+    $('recBpm').value = rec.bpm; $('recBpmLbl').textContent = rec.bpm;
+    $('recBpm').disabled = hand === 'left';
+    $('recHand').textContent = hand === 'right' ? '👉 Melodía (mano derecha)' : '👈 Mano izquierda (suena la melodía)';
+    $('recMetro').classList.toggle('on', rec.metro);
+    recStatus(hand === 'right' ? 'Elegí la velocidad y tocá ⏺' : 'Tocá ⏺: va a sonar tu melodía y tocás el acompañamiento');
+    renderRecGo();
+    numberize();
+  }
+  function recExit() {
+    recStopTimers();
+    rec.phase = 'idle';
+    document.body.classList.remove('recmode');
+    $('recbar').hidden = true; $('bar').hidden = false;
+    numberize();
+  }
+  function recStatus(t) { $('recStatus').textContent = t; }
+  function renderRecGo() {
+    const b = $('recGo');
+    b.textContent = rec.phase === 'idle' ? '⏺ Grabar' : '⏹ Listo';
+    b.classList.toggle('recording', rec.phase !== 'idle');
+  }
+  function recStopTimers() {
+    clearInterval(rec.timer); rec.timer = null;
+    rec.playback.forEach(clearTimeout); rec.playback = [];
+  }
+
+  function recStart() {
+    initAudio();
+    rec.notes = []; rec.open.clear();
+    const msb = recMsb();
+    rec.t0 = now() + 300 + msb * 4;           // 4 tiempos de cuenta
+    rec.nextBeat = -4;
+    rec.phase = 'count';
+    renderRecGo();
+    // Metrónomo (y la cuenta), agendado con el reloj del audio
+    rec.timer = setInterval(() => {
+      const t = now();
+      if (rec.phase === 'count' && t >= rec.t0) rec.phase = 'rec';
+      while (rec.t0 + rec.nextBeat * msb < t + 120) {
+        const b = rec.nextBeat++, at = rec.t0 + b * msb;
+        if (at < t - 30) continue;
+        if (rec.metro || b < 0) bgClick(ctx.currentTime + Math.max(0, (at - t) / 1000), ((b % 4) + 4) % 4 === 0);
+      }
+      const beat = (t - rec.t0) / msb;
+      recStatus(beat < 0 ? `Preparados… ${Math.ceil(-beat)}` : `⏺ Grabando · compás ${Math.floor(beat / 4) + 1}`);
+    }, 25);
+    // Para la mano izquierda suena la melodía grabada
+    if (rec.hand === 'left' && rec.draft.notes) {
+      const mel = parseVoice(rec.draft.notes, 0);
+      for (const n of mel.notes) {
+        rec.playback.push(setTimeout(() => startVoice(n.midi, 0.55), rec.t0 - now() + n.beat * msb));
+        rec.playback.push(setTimeout(() => stopVoice(n.midi, 0.25), rec.t0 - now() + (n.beat + n.beats) * msb - 20));
+      }
+      rec.playback.push(setTimeout(() => { if (rec.phase !== 'idle') recFinish(); }, rec.t0 - now() + (mel.length + 1) * msb));
+    }
+  }
+  function recNoteOn(m) { if (rec.phase === 'rec' || rec.phase === 'count') rec.open.set(m, now()); }
+  function recNoteOff(m) {
+    const s = rec.open.get(m); if (s === undefined) return;
+    rec.open.delete(m);
+    const msb = recMsb();
+    rec.notes.push({ midi: m, start: Math.max(0, (s - rec.t0) / msb), end: Math.max(0.25, (now() - rec.t0) / msb) });
+  }
+  function recFinish() {
+    for (const m of [...rec.open.keys()]) recNoteOff(m);
+    recStopTimers();
+    rec.phase = 'idle';
+    renderRecGo();
+    if (!rec.notes.length) { recStatus('No se grabó ninguna nota. Probá de nuevo ⏺'); return; }
+    const part = partToString(rec.notes, 0, 400, false);
+    if (rec.hand === 'right') rec.draft = { notes: part.str, bass: '' };
+    else rec.draft.bass = part.str;
+    recExit();
+    rec.editHand = rec.hand; rec.sel = -1;
+    openRecEditor();
+  }
+
+  // ---- Editor: corregir notas, escuchar, nombre y tapa ----
+  const COVERS = ['notes', 'horse', 'unicorn', 'star', 'heartribbon', 'butterfly', 'rainbow', 'snowflake', 'crown', 'rose'];
+  const tokList = () => (rec.draft[rec.editHand === 'right' ? 'notes' : 'bass'] || '').trim().split(/\s+/).filter(Boolean);
+  const setTokList = l => { rec.draft[rec.editHand === 'right' ? 'notes' : 'bass'] = l.join(' '); };
+  function chipLabel(tok) {
+    const [nm, d] = tok.split(':'); const beats = d ? parseFloat(d) : 1;
+    const f = figureOf(beats).name;
+    if (nm === 'R') return `<i>silencio</i><small>${f}</small>`;
+    return nm.split('+').map(x => { const m = nameToMidi(x); return noteName(m) + octaveOf(m); }).join('·') + `<small>${f}</small>`;
+  }
+  function openRecEditor() {
+    if (!$('recName').value) $('recName').value = 'Mi canción ' + (store.get('mySongs', []).length + 1);
+    for (const b of $('recTabs').children) b.classList.toggle('on', b.dataset.h === rec.editHand);
+    $('recTabs').querySelector('[data-h=left]').hidden = !rec.draft.bass;
+    $('recLeft').textContent = rec.draft.bass ? '👈 Volver a grabar la mano izquierda' : '👈 Grabar mano izquierda';
+    const box = $('recChips'); box.innerHTML = '';
+    tokList().forEach((tok, i) => {
+      const b = document.createElement('button');
+      b.className = 'nchip' + (i === rec.sel ? ' on' : '') + (tok.startsWith('R') ? ' rest' : '');
+      b.innerHTML = chipLabel(tok);
+      b.onclick = () => {
+        rec.sel = rec.sel === i ? -1 : i;
+        const [nm] = tok.split(':');
+        if (nm !== 'R') for (const x of nm.split('+')) { const m = nameToMidi(x); startVoice(m, 0.6); setTimeout(() => stopVoice(m), 350); }
+        openRecEditor();
+      };
+      box.appendChild(b);
+    });
+    $('recCtl').hidden = rec.sel < 0;
+    const cv = $('recCovers'); cv.innerHTML = '';
+    for (const c of COVERS) {
+      const b = document.createElement('button');
+      b.innerHTML = `<img src="${IMG(c)}" alt="">`;
+      b.classList.toggle('on', c === rec.cover);
+      b.onclick = () => { rec.cover = c; play('pop', 0.5); openRecEditor(); };
+      cv.appendChild(b);
+    }
+    show('recOverlay');
+  }
+  $('recCtl').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || rec.sel < 0) return;
+    const l = tokList(); const tok = l[rec.sel]; if (!tok) return;
+    let [nm, d] = tok.split(':'); let beats = d ? parseFloat(d) : 1;
+    const op = b.dataset.op;
+    if (op === 'del') { l.splice(rec.sel, 1); rec.sel = Math.min(rec.sel, l.length - 1); }
+    else if (op === 'dur') { const i = FIGS.indexOf(beats); beats = FIGS[(i + 1) % FIGS.length]; l[rec.sel] = nm + ':' + beats; }
+    else if (nm !== 'R') {
+      const st = op === 'up' ? 1 : -1;
+      nm = nm.split('+').map(x => midiName(Math.max(FIRST, Math.min(LAST, nameToMidi(x) + st)))).join('+');
+      l[rec.sel] = nm + ':' + beats;
+      for (const x of nm.split('+')) { const m = nameToMidi(x); startVoice(m, 0.6); setTimeout(() => stopVoice(m), 350); }
+    }
+    setTokList(l); openRecEditor();
+  });
+  $('recTabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    rec.editHand = b.dataset.h; rec.sel = -1; openRecEditor();
+  });
+  // Junta melodía y mano izquierda con el mismo largo
+  function draftSong() {
+    const len = s => s ? parseVoice(s, 0).length : 0;
+    const total = Math.max(len(rec.draft.notes), len(rec.draft.bass));
+    const pad = (s) => { const t = s ? [s] : []; const l = len(s); if (total > l) fillRest(t, total - l); return t.join(' '); };
+    return {
+      id: 'rec_' + Date.now().toString(36), cat: 'mias', img: rec.cover, meter: 4, pickup: 0,
+      name: ($('recName').value || 'Mi canción').trim().slice(0, 40), emoji: '🎼', level: 2, bpm: rec.bpm,
+      notes: pad(rec.draft.notes), bass: pad(rec.draft.bass || ''),
+    };
+  }
+  $('recPlay').onclick = e => { initAudio(); togglePreview(prepSong(draftSong()), e.currentTarget); };
+  $('recLeft').onclick = () => { stopPreview(); hide('recOverlay'); recEnter('left'); };
+  $('recAgain').onclick = () => { stopPreview(); hide('recOverlay'); recEnter('right'); };
+  $('recDiscard').onclick = () => { if (!confirm('¿Descartar esta grabación?')) return; stopPreview(); hide('recOverlay'); rec.draft = { notes: '', bass: '' }; $('recName').value = ''; openPicker(); };
+  $('recSave').onclick = () => {
+    if (!rec.draft.notes) { toast('Falta grabar la melodía', 2000); return; }
+    stopPreview();
+    const raw = draftSong();
+    const mine = store.get('mySongs', []); mine.push(raw); store.set('mySongs', mine);
+    SONGS.push(prepSong(raw));
+    rec.draft = { notes: '', bass: '' }; $('recName').value = '';
+    hide('recOverlay');
+    play('sparklebig', 0.6);
+    toast(`🎼 "${raw.name}" guardada en Mis canciones`, 3000);
+    pickCat = 'mias'; store.set('pickCat', 'mias');
+    openPicker();
+  };
+  $('recName').addEventListener('keydown', e => e.stopPropagation());
+  $('recName').addEventListener('keyup', e => e.stopPropagation());
+  $('recGo').onclick = () => { if (rec.phase === 'idle') recStart(); else recFinish(); };
+  $('recMetro').onclick = () => { rec.metro = !rec.metro; $('recMetro').classList.toggle('on', rec.metro); };
+  $('recBpm').addEventListener('input', e => { rec.bpm = +e.target.value; store.set('recBpm', rec.bpm); $('recBpmLbl').textContent = rec.bpm; });
+  $('recCancel').onclick = () => {
+    recExit();
+    if (rec.hand === 'left' && rec.draft.notes) { rec.editHand = 'right'; openRecEditor(); } else openPicker();
+  };
+
   // ---- Control remoto de la tele: números en los botones ----
   function topScreen() {
     const shown = [...document.querySelectorAll('.overlay.show')];
-    return shown[shown.length - 1] || (document.body.classList.contains('ingame') ? $('hud') : $('bar'));
+    return shown[shown.length - 1] || (document.body.classList.contains('ingame') ? $('hud') : document.body.classList.contains('recmode') ? $('recbar') : $('bar'));
   }
   function numberize() {
     document.querySelectorAll('[data-k]').forEach(e => e.removeAttribute('data-k'));
@@ -1984,6 +2196,8 @@
     if (game.active && !game.ended && !$('pauseOverlay').classList.contains('show')) return isPad() ? padSend({ t: 'pause' }) : pause();
     if ($('pauseOverlay').classList.contains('show') || $('resultOverlay').classList.contains('show')) return openPicker();
     if ($('duoOverlay').classList.contains('show')) return hide('duoOverlay');
+    if ($('recOverlay').classList.contains('show')) return;
+    if (document.body.classList.contains('recmode')) return $('recCancel').click();
     if ($('pickerOverlay').classList.contains('show')) { if (HUB_CODE && tv.role === 'tv') return goHubTv(); return $('pickClose').click(); }
   }
   window.addEventListener('keydown', e => {
@@ -2642,7 +2856,7 @@
   // ================== Controles generales ==================
   function show(id) { $(id).classList.add('show'); setTimeout(numberize, 30); }
   function hide(id) { $(id).classList.remove('show'); setTimeout(numberize, 30); }
-  function hideAll() { ['pickerOverlay', 'pauseOverlay', 'resultOverlay', 'duoOverlay', 'tvOverlay'].forEach(hide); fx.style.zIndex = 30; }
+  function hideAll() { ['pickerOverlay', 'pauseOverlay', 'resultOverlay', 'duoOverlay', 'tvOverlay', 'recOverlay'].forEach(hide); fx.style.zIndex = 30; }
   function status(t) { $('status').textContent = t; }
   let toastT;
   function toast(t, ms = 3500) {
@@ -2810,7 +3024,7 @@
   }
 
   // Ganchos para pruebas automáticas
-  window.__piano = { game, noteOn, noteOff, gameTime, SONGS, startGame, keyScreen, duo, tv, ctrl, players };
+  window.__piano = { game, noteOn, noteOff, gameTime, SONGS, startGame, keyScreen, duo, tv, ctrl, players, rec };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

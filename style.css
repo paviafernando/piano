@@ -57,7 +57,7 @@ html, body {
 [hidden] { display: none !important; }
 
 /* ---------- Barras ---------- */
-#bar, #hud {
+#bar, #hud, #recbar {
   height: var(--bar-h); flex: 0 0 auto;
   display: flex; align-items: center; gap: 6px; padding: 0 8px;
   background: var(--bar); border-bottom: 1px solid var(--bar-border);
@@ -454,3 +454,34 @@ body.tvkeys [data-main] { position: relative; }
   .stats { gap: 5px; margin: 4px 0 6px; } .stats div { padding: 2px 7px; font-size: 11px; } .stats b { font-size: 14px; }
   .record { margin: 0; padding: 2px 10px; }
 }
+
+/* ================== Modo grabar ================== */
+#recbar { gap: 8px; }
+#recbar .rec { background: #e5383b; color: #fff; border-color: #e5383b; font-weight: 800; min-width: 104px; }
+#recbar .rec.recording { animation: recBlink 1s ease-in-out infinite; }
+@keyframes recBlink { 50% { background: #ff8fa3; } }
+.rec-hand { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.rec-bpm { display: flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+.rec-bpm input { width: 110px; accent-color: var(--accent); }
+#recStatus { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .rec-hand { display: none; } .rec-bpm input { width: 80px; } }
+.recedit { max-width: 760px; width: 100%; max-height: 100%; overflow-y: auto; touch-action: pan-y; }
+.recedit h2 { font: 400 30px "Luckiest Guy", var(--font); letter-spacing: 1px; }
+.recedit .small { font-size: 13px; margin: 4px 0 6px; }
+.rec-tabs { display: flex; gap: 6px; justify-content: center; }
+.rec-tabs button { border: 2px solid var(--btn-border); background: var(--btn); color: var(--text); border-radius: 99px; padding: 6px 14px; font: 700 14px var(--font); cursor: pointer; position: relative; }
+.rec-tabs button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 34vh; overflow-y: auto; touch-action: pan-y; padding: 4px; }
+.nchip { border: 2px solid var(--btn-border); background: #fff; color: #4a1035; border-radius: 12px; padding: 4px 8px; font: 700 14px var(--font); cursor: pointer; line-height: 1.1; position: relative; }
+.nchip small { display: block; font-size: 10px; font-weight: 600; opacity: .7; }
+.nchip.rest { opacity: .6; font-style: normal; }
+.nchip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); transform: scale(1.08); }
+.chipctl { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.chipctl .btn { height: 38px; }
+.recedit input { width: 100%; max-width: 360px; height: 44px; margin: 8px 0 4px; font: 700 18px var(--font); text-align: center; border-radius: 12px;
+  border: 3px solid var(--btn-border); background: #fff; color: #4a1035; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+.covers { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0 10px; }
+.covers button { width: 52px; height: 52px; border-radius: 14px; border: 3px solid transparent; background: rgba(255,255,255,.7); cursor: pointer; position: relative; }
+.covers button img { width: 36px; height: 36px; }
+.covers button.on { border-color: var(--accent); background: #fff; }
+@media (max-height: 460px) { .recedit h2 { font-size: 22px; margin: 0; } .chips { max-height: 30vh; } .covers button { width: 42px; height: 42px; } .covers button img { width: 28px; height: 28px; } }

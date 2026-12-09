@@ -48,6 +48,16 @@
     <button class="btn" id="hudFull" title="Pantalla completa">⛶</button>
   </div>
 
+  <div id="recbar" hidden>
+    <button class="btn rec" id="recGo">⏺ Grabar</button>
+    <span class="rec-hand" id="recHand">👉 Melodía</span>
+    <label class="rec-bpm">🐢 <input type="range" id="recBpm" min="50" max="140" step="2" value="90"> 🐇 <b id="recBpmLbl">90</b></label>
+    <button class="btn on" id="recMetro">🥁 Metrónomo</button>
+    <div class="spacer"></div>
+    <div id="recStatus"></div>
+    <button class="btn" id="recCancel" title="Salir">✕</button>
+  </div>
+
   <div id="stage"><div id="kb"><div id="keys"></div></div></div>
 
   <div id="mini">
@@ -138,6 +148,31 @@
     </div>
   </div>
   <input type="file" id="midiFile" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+</div>
+
+<!-- Editor de grabación -->
+<div class="overlay" id="recOverlay">
+  <div class="card recedit">
+    <h2>🎼 Tu canción</h2>
+    <div class="rec-tabs" id="recTabs"><button data-h="right">👉 Melodía</button><button data-h="left">👈 Mano izquierda</button></div>
+    <p class="small">Tocá una nota para escucharla y corregirla.</p>
+    <div class="chips" id="recChips"></div>
+    <div class="chipctl" id="recCtl" hidden>
+      <button class="btn" data-op="up">⬆ Más aguda</button><button class="btn" data-op="down">⬇ Más grave</button>
+      <button class="btn" data-op="dur">⏱ Duración</button><button class="btn" data-op="del">🗑 Borrar</button>
+    </div>
+    <div class="prow">
+      <button class="btn" id="recPlay">🎧 Escuchar</button>
+      <button class="btn" id="recLeft">👈 Grabar mano izquierda</button>
+      <button class="btn" id="recAgain">🔁 Grabar de nuevo</button>
+    </div>
+    <input id="recName" maxlength="40" placeholder="Nombre de la canción" autocomplete="off">
+    <div class="covers" id="recCovers"></div>
+    <div class="prow">
+      <button class="btn on" id="recSave" data-main>💾 Guardar</button>
+      <button class="btn" id="recDiscard">Descartar</button>
+    </div>
+  </div>
 </div>
 
 <!-- Jugador -->
