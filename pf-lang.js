@@ -6,7 +6,7 @@
  * dice las dos). Se cambia en cualquier momento sin reiniciar el juego.
  * Patrones con variables: 'Turno de {0}': '{0}\'s turn'.
  * Teclas del control: rojo = ES, verde = EN, amarillo = Los dos, azul = repetir en el otro idioma.
- * Config opcional antes de cargar: window.PFL_CFG = { top, right, left, bottom, hide, noCanvas, noVoice }.
+ * Config opcional antes de cargar: window.PFL_CFG = { top, right, left, bottom, center, hide, noCanvas, noVoice }.
  * Escrito sin ?. ni ?? ni flechas para los navegadores viejos de las teles. */
 (function () {
   'use strict';
@@ -318,6 +318,7 @@
     ['top', 'right', 'left', 'bottom'].forEach(function (k) { if (CFG[k] != null) p[k] = CFG[k]; });
     if (p.left == null && p.right == null) p.right = 62;
     for (var k in p) bar.style[k] = typeof p[k] === 'number' ? p[k] + 'px' : p[k];
+    if (CFG.center) { bar.style.left = '50%'; bar.style.right = 'auto'; bar.style.transform = 'translateX(-50%)'; }
     var stop = function (e) { e.stopPropagation(); };
     ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'keydown'].forEach(function (ev) { bar.addEventListener(ev, stop); });
     bar.addEventListener('click', function (e) {
