@@ -113,10 +113,11 @@
     if (!tn.parentNode || skipEl(tn.parentNode)) return;
     var cur = tn.nodeValue;
     if (tn.__pflSet !== cur) { tn.__pflEs = cur; }
-    var es = tn.__pflEs, tr = en(es), want = es;
+    var es = tn.__pflEs, tr = en(es), want = es, opt = tn.parentNode.nodeName === 'OPTION';
     if (tr != null && lang === 'en') want = tr;
+    if (tr != null && lang === 'both' && opt) want = norm(es) + ' / ' + norm(tr);
     if (cur !== want) { tn.__pflSet = want; tn.nodeValue = want; } else tn.__pflSet = cur;
-    if (lang === 'both' && (tr != null || tn.__pflC)) {
+    if (lang === 'both' && !opt && (tr != null || tn.__pflC)) {
       var c = container(tn);
       tn.__pflC = c;
       if (c && !c.__pflDirty) { c.__pflDirty = 1; dirty.push(c); }
