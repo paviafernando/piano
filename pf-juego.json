@@ -10,7 +10,8 @@
     "🎵 19 canciones",
     "🎬 Clásicos de película",
     "🎼 Cargá tus MIDI",
-    "👑 Estilo princesa"
+    "👑 Estilo princesa",
+    "🌐 Español / English"
   ],
   "url": "https://piano-alpha-ruby.vercel.app",
   "players": {
@@ -19,5 +20,14 @@
   },
   "tv": "/?tv&hub={code}",
   "pad": "/?tele={code}&hub={code}",
-  "solo": "/"
+  "solo": "/",
+  "name_en": "Magic Piano",
+  "desc_en": "Learn songs with falling blocks or sheet music, with a game menu, players and your own MIDI files.",
+  "tags_en": [
+    "🎵 19 songs",
+    "🎬 Movie classics",
+    "🎼 Load your MIDI files",
+    "👑 Princess style",
+    "🌐 Español / English"
+  ]
 }

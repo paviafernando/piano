@@ -2354,8 +2354,8 @@
   // Índice PF Juegos: con ?hub=1234 la tele usa ese código y los celulares vuelven solos al índice.
   const HUB_CODE = (new URLSearchParams(location.search).get('hub') || '').replace(/\D/g, '').slice(0, 4) || null;
   const HUB_URL = 'https://pf-juegos.vercel.app';
-  const goHubTv = () => { try { tvBroadcast({ t: 'home' }); } catch {} setTimeout(() => { location.href = HUB_URL + '/?tv'; }, 250); };
-  const goHubPad = () => { location.href = HUB_URL + '/?j=' + HUB_CODE; };
+  const goHubTv = () => { try { tvBroadcast({ t: 'home' }); } catch {} setTimeout(() => { location.href = window.PFL.u(HUB_URL + '/?tv'); }, 250); };
+  const goHubPad = () => { location.href = window.PFL.u(HUB_URL + '/?j=' + HUB_CODE); };
   const duo = { peer: null, conn: null, connected: false, hand: 'right', code: null, rtt: 120, status: 'idle',
     local: new URLSearchParams(location.search).has('duotest') };
 
@@ -2594,12 +2594,13 @@
         if (tv.pads.length >= 2) { tvSend(pad, { t: 'full' }); return; }
         pad.hand = tv.pads.some(p => p.hand === 'right') ? 'left' : 'right';
         tv.pads.push(pad);
-        tvSend(pad, { t: 'welcome', hand: pad.hand });
+        tvSend(pad, { t: 'welcome', hand: pad.hand, lang: window.PFL.lang });
         chime([hz(72), hz(79), hz(84)], 0.08, 0.1);
         renderTv();
         break;
       }
       case 'ping': tvSend(pad, { t: 'pong', ts: d.ts, tv: now() }); break;
+      case 'lang': window.PFL.set(d.lang); break;
       case 'swap':
         if (tv.pads.length === 2) tv.pads.forEach(p => p.hand = p.hand === 'right' ? 'left' : 'right');
         else pad.hand = pad.hand === 'right' ? 'left' : 'right';
@@ -2714,6 +2715,7 @@
     c.on('close', padOnClose);
     c.on('error', padOnClose);
   }
+  window.PFL.on((l, silent) => { if (silent) return; try { if (tv.pads && tv.pads.length) tvBroadcast({ t: 'lang', lang: l }); else if (tv.conn) padSend({ t: 'lang', lang: l }); } catch (e) {} });
   function padSend(msg) { try { if (tv.conn) tv.conn.send(msg); } catch (e) { console.warn(e); } }
   function padOnClose() {
     if (!tv.connected) return;
@@ -2727,6 +2729,7 @@
     if (!d || !d.t) return;
     switch (d.t) {
       case 'welcome': {
+        if (d.lang) window.PFL.set(d.lang, true);
         const first = !tv.connected;
         tv.connected = true; tv.hand = d.hand;
         toast(`📺 Conectado a la tele · ${d.hand === 'right' ? '👉 Mano derecha' : '👈 Mano izquierda'}`, 2500);
@@ -2742,6 +2745,7 @@
       }
       case 'full': toast('La tele ya tiene 2 teclados conectados', 3500); break;
       case 'home': if (HUB_CODE) goHubPad(); break;
+      case 'lang': window.PFL.set(d.lang, true); break;
       case 'pong': {
         const rtt = now() - d.ts;
         if (rtt <= tv.bestRtt * 1.3) { tv.offset = d.tv + rtt / 2 - now(); tv.bestRtt = Math.min(tv.bestRtt, rtt); }
